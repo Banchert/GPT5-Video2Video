@@ -19,6 +19,8 @@ export default function App() {
   const [progress, setProgress] = useState(0);
   const [currentStage, setCurrentStage] = useState('รอการเริ่มต้น...');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [jobResult, setJobResult] = useState<any>(null);
+  const [showVideoPlayer, setShowVideoPlayer] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -92,25 +94,79 @@ export default function App() {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
 
-      await response.json();
+      const result = await response.json();
+      const jobId = result.job_id;
       
-      // Simulate progress for demo
-      const stages = ['เตรียมไฟล์', 'แยกเสียง', 'รู้จำเสียงพูด', 'แปลภาษา', 'สังเคราะห์เสียง', 'รวมเสียงกับวิดีโอ', 'เสร็จสิ้น'];
-      let currentStageIndex = 0;
+      if (!jobId) {
+        throw new Error('No job ID received from server');
+      }
       
-      const progressInterval = setInterval(() => {
-        currentStageIndex++;
-        if (currentStageIndex < stages.length) {
-          const nextStage = stages[currentStageIndex];
-          if (nextStage) {
-            setCurrentStage(nextStage);
-            setProgress((currentStageIndex / (stages.length - 1)) * 100);
-          }
-        } else {
-          clearInterval(progressInterval);
+      // Connect to WebSocket for real-time progress
+      const ws = new WebSocket(`ws://127.0.0.1:8000/ws/${jobId}`);
+      
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        
+        // Update progress based on real Backend data
+        
+        // Map Backend stages to progress percentage and Thai display text
+        const stageMap = {
+          'queued': { progress: 5, text: 'รอเข้าคิว' },
+          'start': { progress: 10, text: 'เริ่มต้นการประมวลผล' },
+          'downloading': { progress: 15, text: 'ดาวน์โหลด/เตรียมไฟล์อินพุต' },
+          'extracting': { progress: 25, text: 'แยกเสียงออกจากวิดีโอ' },
+          'separating': { progress: 35, text: 'แยกเสียงพูดจากเพลงพื้นหลัง' },
+          'diarization': { progress: 45, text: 'วิเคราะห์ผู้พูดและเสียง' },
+          'transcribing': { progress: 55, text: 'รู้จำเสียงพูดและตรวจจับภาษา' },
+          'rebalancing': { progress: 65, text: 'ปรับสมดุลส่วนย่อย' },
+          'translating': { progress: 75, text: 'แปลภาษา' },
+          'synthesizing': { progress: 85, text: 'สังเคราะห์เสียงพากย์' },
+          'muxing': { progress: 95, text: 'รวมเสียงกับวิดีโอ' },
+          'done': { progress: 100, text: 'เสร็จสิ้น' },
+          'error': { progress: 0, text: 'เกิดข้อผิดพลาด' }
+        };
+        
+        const stageInfo = stageMap[data.stage] || { progress: 0, text: data.stage || 'ไม่ทราบสถานะ' };
+        
+        // Use Thai text from mapping, fallback to detail or original stage
+        const displayText = stageInfo.text || data.detail || data.stage || 'กำลังประมวลผล...';
+        setCurrentStage(displayText);
+        setProgress(stageInfo.progress);
+        
+        // Handle completion
+        if (data.stage === 'done' || data.result) {
           setIsProcessing(false);
+          setProgress(100);
+          setCurrentStage('เสร็จสิ้น - พร้อมดาวน์โหลด');
+          setJobResult(data);
+          setShowVideoPlayer(true);
+          ws.close();
+          
+          // Show download link or video player
+          if (data.result) {
+            setCurrentStage(`เสร็จสิ้น - ไฟล์: ${data.result}`);
+          }
         }
-      }, 2000);
+        
+        // Handle errors
+        if (data.stage === 'error') {
+          setIsProcessing(false);
+          setCurrentStage('เกิดข้อผิดพลาด');
+          ws.close();
+        }
+      };
+      
+      ws.onerror = () => {
+        setIsProcessing(false);
+        setCurrentStage('เกิดข้อผิดพลาดในการเชื่อมต่อ');
+      };
+      
+      ws.onclose = () => {
+        if (isProcessing) {
+          setIsProcessing(false);
+          setCurrentStage('การเชื่อมต่อถูกตัด');
+        }
+      };
 
     } catch (error) {
       setIsProcessing(false);
@@ -510,11 +566,138 @@ export default function App() {
             }}>
               {isProcessing ? 'กำลังประมวลผล...' : 'พร้อมเริ่มการทำงาน'}
             </div>
-          </div>
-        </div>
+                         </div>
+             </div>
 
-        {/* Transcript Preview */}
-        <div style={{
+             {/* Video Player Section - Show when job is complete */}
+             {showVideoPlayer && jobResult && (
+               <div style={{
+                 background: 'rgba(255, 255, 255, 0.95)',
+                 backdropFilter: 'blur(20px)',
+                 borderRadius: '20px',
+                 padding: '2rem',
+                 boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+                 border: '1px solid rgba(255, 255, 255, 0.2)',
+                 transition: 'all 0.3s ease',
+                 marginBottom: '2rem'
+               }}>
+                 <h3 style={{
+                   fontSize: '1.5rem',
+                   fontWeight: '600',
+                   marginBottom: '1.5rem',
+                   color: '#1e293b',
+                   display: 'flex',
+                   alignItems: 'center',
+                   gap: '0.5rem'
+                 }}>
+                   🎬 วิดีโอที่แปลเสร็จแล้ว
+                 </h3>
+                 
+                 {/* Video Player */}
+                 <div style={{ marginBottom: '1rem' }}>
+                   <video 
+                     controls 
+                     style={{
+                       width: '100%',
+                       maxHeight: '400px',
+                       borderRadius: '12px',
+                       backgroundColor: '#000'
+                     }}
+                   >
+                     <source src={`http://127.0.0.1:8000/download/${jobResult.job_id || 'unknown'}`} type="video/mp4" />
+                     เบราว์เซอร์ของคุณไม่รองรับการแสดงวิดีโอ
+                   </video>
+                 </div>
+
+                 {/* Download Buttons */}
+                 <div style={{
+                   display: 'grid',
+                   gridTemplateColumns: '1fr 1fr',
+                   gap: '1rem'
+                 }}>
+                   <a 
+                     href={`http://127.0.0.1:8000/download/${jobResult.job_id || 'unknown'}`}
+                     download
+                     style={{
+                       display: 'inline-flex',
+                       alignItems: 'center',
+                       gap: '0.5rem',
+                       padding: '0.75rem 1.5rem',
+                       border: 'none',
+                       borderRadius: '12px',
+                       fontSize: '1rem',
+                       fontWeight: '500',
+                       cursor: 'pointer',
+                       transition: 'all 0.3s ease',
+                       textDecoration: 'none',
+                       justifyContent: 'center',
+                       background: 'linear-gradient(135deg, #10b981, #059669)',
+                       color: 'white',
+                       boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1)'
+                     }}
+                   >
+                     📥 ดาวน์โหลดวิดีโอ
+                   </a>
+                   
+                   <a 
+                     href={`http://127.0.0.1:8000/artifacts/${jobResult.job_id || 'unknown'}`}
+                     download
+                     style={{
+                       display: 'inline-flex',
+                       alignItems: 'center',
+                       gap: '0.5rem',
+                       padding: '0.75rem 1.5rem',
+                       border: 'none',
+                       borderRadius: '12px',
+                       fontSize: '1rem',
+                       fontWeight: '500',
+                       cursor: 'pointer',
+                       transition: 'all 0.3s ease',
+                       textDecoration: 'none',
+                       justifyContent: 'center',
+                       background: 'linear-gradient(135deg, #8b5cf6, #7c3aed)',
+                       color: 'white',
+                       boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1)'
+                     }}
+                   >
+                     📄 ดาวน์โหลดไฟล์เสริม
+                   </a>
+                 </div>
+                 
+                 {/* Reset Button */}
+                 <button 
+                   onClick={() => {
+                     setShowVideoPlayer(false);
+                     setJobResult(null);
+                     setProgress(0);
+                     setCurrentStage('รอการเริ่มต้น...');
+                   }}
+                   style={{
+                     width: '100%',
+                     display: 'inline-flex',
+                     alignItems: 'center',
+                     gap: '0.5rem',
+                     padding: '0.75rem 1.5rem',
+                     border: '2px solid #e2e8f0',
+                     borderRadius: '12px',
+                     fontSize: '1rem',
+                     fontWeight: '500',
+                     cursor: 'pointer',
+                     transition: 'all 0.3s ease',
+                     justifyContent: 'center',
+                     background: 'white',
+                     color: '#64748b',
+                     marginTop: '1rem'
+                   }}
+                 >
+                   🔄 เริ่มงานใหม่
+                 </button>
+                 </div>
+               </div>
+             )}
+
+             {/* Transcript Preview */}
+             <div style={{
           background: 'rgba(255, 255, 255, 0.95)',
           backdropFilter: 'blur(20px)',
           borderRadius: '20px',
