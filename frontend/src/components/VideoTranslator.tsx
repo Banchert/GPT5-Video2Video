@@ -11,8 +11,6 @@ import { useWebSocket } from '../hooks/useWebSocket';
 import { useTranslationJob } from '../hooks/useTranslationJob';
 import { 
   TranslationJob, 
-  SpeakerProfile, 
-  TimestampSegment,
   TimelineData 
 } from '../types/video-translation';
 
@@ -38,7 +36,6 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
   // WebSocket connection for real-time updates
   const { 
     messages, 
-    sendMessage, 
     isConnected, 
     connect, 
     disconnect 
@@ -47,9 +44,37 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
   // Translation job management
   const { 
     startJob, 
-    getJobStatus, 
     cancelJob 
   } = useTranslationJob();
+
+  const getWebSocketUrl = useCallback((jobId: string) => {
+    const envUrl = (import.meta as any).env?.VITE_BACKEND_URL as string | undefined
+    const isDev = Boolean((import.meta as any).env?.DEV)
+    const pageProtocol = typeof window !== 'undefined' ? window.location.protocol : 'http:'
+    const pageHost = typeof window !== 'undefined' ? window.location.host : '127.0.0.1:5173'
+
+    // In dev, prefer same-origin WS so Vite proxy "/ws" handles upgrade
+    if (isDev && (!envUrl || envUrl.startsWith('/'))) {
+      const wsProtocol = pageProtocol === 'https:' ? 'wss' : 'ws'
+      return `${wsProtocol}://${pageHost}/ws/${jobId}`
+    }
+
+    // If absolute backend URL provided, use its origin
+    if (envUrl && /^(https?:)?\/\//i.test(envUrl)) {
+      const base = new URL(envUrl)
+      const wsProtocol = base.protocol === 'https:' ? 'wss' : 'ws'
+      return `${wsProtocol}://${base.host}/ws/${jobId}`
+    }
+
+    // Fallback to same-origin in prod
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      const wsProtocol = pageProtocol === 'https:' ? 'wss' : 'ws'
+      return `${wsProtocol}://${pageHost}/ws/${jobId}`
+    }
+
+    // Last resort
+    return `ws://127.0.0.1:8000/ws/${jobId}`
+  }, [])
   
   // Handle file upload
   const handleFileUpload = useCallback(async (file: File) => {
@@ -66,11 +91,30 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
       
       // Start translation job
       const job = await startJob(file, apiKey);
-      setCurrentJob(job);
+      setCurrentJob({
+        job_id: job.job_id,
+        status: 'pending',
+        progress: 0,
+        current_stage: 'เริ่มงานแปล...',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        input_path: job.input_path || '',
+        output_path: job.output_path || '',
+        settings: {
+          source_language: 'auto',
+          target_language: 'th',
+          translation_backend: 'openai',
+          tts_voice: 'auto',
+          preserve_timing: true,
+          speaker_diarization: false,
+          voice_matching: true,
+          quality: 'balanced'
+        }
+      });
       
       // Connect to WebSocket for real-time updates
       if (job.job_id) {
-        connect(`ws://localhost:8000/ws/job/${job.job_id}`);
+        connect(getWebSocketUrl(job.job_id))
       }
       
       setCurrentStage('เริ่มประมวลผล...');
@@ -88,7 +132,7 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
     const lastMessage = messages[messages.length - 1];
     
     try {
-      const data = JSON.parse(lastMessage);
+      const data = JSON.parse(lastMessage || '{}');
       
       switch (data.type) {
         case 'progress':
@@ -125,13 +169,15 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
           
           // Load final timeline
           if (data.timeline_path) {
-            try {
-              const response = await fetch(data.timeline_path);
-              const timeline = await response.json();
-              setTimelineData(timeline);
-            } catch (err) {
-              console.error('Failed to load timeline:', err);
-            }
+            (async () => {
+              try {
+                const response = await fetch(data.timeline_path);
+                const timeline = await response.json();
+                setTimelineData(timeline);
+              } catch (err) {
+                console.error('Failed to load timeline:', err);
+              }
+            })();
           }
           break;
           
@@ -171,10 +217,29 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
       
       // Start translation job with URL
       const job = await startJob(url, apiKey, true);
-      setCurrentJob(job);
+      setCurrentJob({
+        job_id: job.job_id,
+        status: 'pending',
+        progress: 0,
+        current_stage: 'เริ่มงานแปล...',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        input_path: job.input_path || '',
+        output_path: job.output_path || '',
+        settings: {
+          source_language: 'auto',
+          target_language: 'th',
+          translation_backend: 'openai',
+          tts_voice: 'auto',
+          preserve_timing: true,
+          speaker_diarization: false,
+          voice_matching: true,
+          quality: 'balanced'
+        }
+      });
       
       if (job.job_id) {
-        connect(`ws://localhost:8000/ws/job/${job.job_id}`);
+        connect(getWebSocketUrl(job.job_id))
       }
       
       setCurrentStage('เริ่มประมวลผล...');
@@ -253,7 +318,7 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
               timelineData={timelineData}
               onSegmentClick={(segment) => {
                 if (videoRef.current) {
-                  videoRef.current.currentTime = segment.start;
+                  videoRef.current.currentTime = segment.start_time || 0;
                   videoRef.current.play();
                 }
               }}

@@ -25,7 +25,7 @@
     "url": "https://github.com/your-repo/gpt5-video-translate/issues"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host 0.0.0.0 --port 5959 --strictPort",
     "build": "tsc -b && vite build",
     "build:analyze": "tsc -b && vite build --mode analyze",
     "preview": "vite preview",
@@ -45,6 +45,7 @@
   "dependencies": {
     "axios": "^1.7.9",
     "clsx": "^2.1.1",
+    "cssnano": "^7.1.0",
     "date-fns": "^3.6.0",
     "framer-motion": "^12.23.12",
     "lodash-es": "^4.17.21",

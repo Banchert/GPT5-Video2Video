@@ -81,9 +81,6 @@ export default defineConfig({
                 maxEntries: 10,
                 maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
               },
-              cacheKeyWillBeUsed: async ({ request }) => {
-                return `${request.url}?${Date.now()}`
-              }
             }
           },
           {
@@ -128,7 +125,7 @@ export default defineConfig({
     }
   },
   server: {
-    port: 5173,
+    port: 5959,
     host: true,
     open: true,
     cors: true,
@@ -190,10 +187,5 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString())
   },
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
-    css: true
-  }
+  // test config removed to match Vite types; add Vitest setup in separate vitest.config.ts if needed
 })
