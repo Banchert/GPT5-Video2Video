@@ -4,7 +4,7 @@ chcp 65001 >nul
 title GPT5 Video Translate - Starter
 
 echo ==================================================
-echo  🚀 Starting GPT5 Video Translate (Backend+Frontend)
+echo  Starting GPT5 Video Translate (Backend+Frontend)
 echo ==================================================
 echo.
 

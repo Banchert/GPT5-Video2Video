@@ -3,7 +3,7 @@ setlocal
 chcp 65001 >nul
 title GPT5 Video Translate - Backend
 echo ==========================================
-echo  🚀 Starting Backend (FastAPI + Uvicorn)
+echo  Starting Backend (FastAPI + Uvicorn)
 echo ==========================================
 echo.
 cd /d "%~dp0"
