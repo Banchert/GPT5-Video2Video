@@ -1,0 +1,40 @@
+version: "3.9"
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+  api:
+    build: ./
+    command: bash -lc "python -m pip install -r requirements-mvp.txt && uvicorn gpt5_video_translate.web.app:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - redis
+    volumes:
+      - ./:/app
+    working_dir: /app
+  worker:
+    build: ./
+    command: bash -lc "python -m pip install -r requirements-mvp.txt && python worker_rq.py"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - redis
+    volumes:
+      - ./:/app
+    working_dir: /app
+  frontend:
+    image: node:20-alpine
+    working_dir: /app/frontend
+    command: sh -lc "npm install && npm run dev -- --host"
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./:/app
+    environment:
+      - VITE_API_BASE=http://localhost:8000
+    depends_on:
+      - api 

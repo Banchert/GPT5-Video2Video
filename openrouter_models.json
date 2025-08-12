@@ -1,0 +1,69 @@
+{
+  "models": {
+    "openai/gpt-4o": {
+      "name": "GPT-4 Omni",
+      "description": "OpenAI's most advanced multimodal flagship model",
+      "pricing": "$5.00 / 1M tokens",
+      "context_length": 128000,
+      "recommended": true
+    },
+    "openai/gpt-4o-mini": {
+      "name": "GPT-4 Omni Mini",
+      "description": "Affordable and intelligent small model for fast, lightweight tasks",
+      "pricing": "$0.15 / 1M tokens",
+      "context_length": 128000,
+      "recommended": true
+    },
+    "anthropic/claude-3.5-sonnet": {
+      "name": "Claude 3.5 Sonnet",
+      "description": "Most intelligent model from Anthropic",
+      "pricing": "$3.00 / 1M tokens",
+      "context_length": 200000,
+      "recommended": true
+    },
+    "anthropic/claude-3-haiku": {
+      "name": "Claude 3 Haiku",
+      "description": "Fastest and most compact model from Anthropic",
+      "pricing": "$0.25 / 1M tokens",
+      "context_length": 200000,
+      "recommended": false
+    },
+    "google/gemini-pro-1.5": {
+      "name": "Gemini Pro 1.5",
+      "description": "Google's best model for scaling across a diverse set of tasks",
+      "pricing": "$7.00 / 1M tokens",
+      "context_length": 2800000,
+      "recommended": false
+    },
+    "google/gemini-flash-1.5": {
+      "name": "Gemini Flash 1.5",
+      "description": "Google's fast and versatile performance across a diverse variety of tasks",
+      "pricing": "$0.075 / 1M tokens",
+      "context_length": 1000000,
+      "recommended": true
+    },
+    "meta-llama/llama-3.1-70b-instruct": {
+      "name": "Llama 3.1 70B Instruct",
+      "description": "Meta's flagship 70B parameter model",
+      "pricing": "$0.59 / 1M tokens",
+      "context_length": 131072,
+      "recommended": false
+    },
+    "meta-llama/llama-3.1-8b-instruct": {
+      "name": "Llama 3.1 8B Instruct",
+      "description": "Meta's 8B parameter model, great for simple tasks",
+      "pricing": "$0.055 / 1M tokens",
+      "context_length": 131072,
+      "recommended": false
+    },
+    "mistralai/mistral-large": {
+      "name": "Mistral Large",
+      "description": "Mistral's flagship model with strong performance",
+      "pricing": "$3.00 / 1M tokens",
+      "context_length": 128000,
+      "recommended": false
+    }
+  },
+  "default_model": "openai/gpt-4o-mini",
+  "note": "ราคาและรายละเอียดอาจเปลี่ยนแปลงได้ตามเวลา โปรดตรวจสอบที่ openrouter.ai"
+}

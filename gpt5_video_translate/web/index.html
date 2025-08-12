@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPT5 Video Translate - ระบบแปลวิดีโอระดับเทพ</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <style>
+    :root {
+      --primary: #3b82f6;
+      --primary-dark: #2563eb;
+      --secondary: #8b5cf6;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --error: #ef4444;
+      --dark: #1e293b;
+      --light: #f8fafc;
+      --border: #e2e8f0;
+      --text: #334155;
+      --text-light: #64748b;
+      --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+      --shadow-lg: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans Thai', system-ui, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 3rem;
+      color: white;
+    }
+
+    .header h1 {
+      font-size: 3rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      background: linear-gradient(45deg, #fff, #e0e7ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .header p {
+      font-size: 1.2rem;
+      opacity: 0.9;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      margin-bottom: 2rem;
+    }
+
+    @media (max-width: 768px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Cards */
+    .card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(20px);
+      border-radius: 20px;
+      padding: 2rem;
+      box-shadow: var(--shadow-lg);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      transition: all 0.3s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.3);
+    }
+
+    .card h3 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+      color: var(--dark);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* Form Elements */
+    .form-group {
+      margin-bottom: 1.5rem;
+    }
+
+    .form-group label {
+      display: block;
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+      color: var(--dark);
+      font-size: 0.9rem;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      font-size: 1rem;
+      transition: all 0.3s ease;
+      background: white;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    }
+
+    .form-control::placeholder {
+      color: var(--text-light);
+    }
+
+    .input-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    @media (max-width: 640px) {
+      .input-group {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* File Upload */
+    .file-upload {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      background: rgba(59, 130, 246, 0.05);
+    }
+
+    .file-upload:hover {
+      border-color: var(--primary);
+      background: rgba(59, 130, 246, 0.1);
+    }
+
+    .file-upload.dragover {
+      border-color: var(--primary);
+      background: rgba(59, 130, 246, 0.15);
+      transform: scale(1.02);
+    }
+
+    .file-upload i {
+      font-size: 3rem;
+      color: var(--primary);
+      margin-bottom: 1rem;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.5rem;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      text-decoration: none;
+      justify-content: center;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: white;
+      box-shadow: var(--shadow);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 15px 30px -5px rgba(59, 130, 246, 0.4);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-secondary {
+      background: var(--light);
+      color: var(--text);
+      border: 2px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: white;
+      border-color: var(--primary);
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: white;
+    }
+
+    .btn-success:hover {
+      background: #059669;
+    }
+
+    /* Progress Bar */
+    .progress-container {
+      margin-bottom: 1rem;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 0.5rem;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      border-radius: 4px;
+      transition: width 0.5s ease;
+      position: relative;
+    }
+
+    .progress-fill::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+      animation: shimmer 2s infinite;
+    }
+
+    @keyframes shimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .progress-text {
+      font-size: 0.9rem;
+      color: var(--text-light);
+      text-align: center;
+    }
+
+    /* Status Display */
+    .status-display {
+      background: var(--dark);
+      color: #e2e8f0;
+      padding: 1rem;
+      border-radius: 12px;
+      font-family: 'Monaco', 'Menlo', monospace;
+      font-size: 0.9rem;
+      min-height: 120px;
+      white-space: pre-wrap;
+      overflow-y: auto;
+      margin-bottom: 1rem;
+    }
+
+    .transcript-display {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 1rem;
+      border-radius: 12px;
+      min-height: 120px;
+      white-space: pre-wrap;
+      overflow-y: auto;
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+
+    /* Download Section */
+    .download-section {
+      text-align: center;
+      padding: 1rem;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.2);
+      border-radius: 12px;
+      margin-top: 1rem;
+    }
+
+    .download-section a {
+      color: var(--success);
+      text-decoration: none;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .download-section a:hover {
+      text-decoration: underline;
+    }
+
+    /* Checkbox */
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+
+    .checkbox-group input[type="checkbox"] {
+      width: 1.2rem;
+      height: 1.2rem;
+      accent-color: var(--primary);
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .container {
+        padding: 1rem;
+      }
+      
+      .header h1 {
+        font-size: 2rem;
+      }
+      
+      .card {
+        padding: 1.5rem;
+      }
+    }
+
+    /* Loading Animation */
+    .loading {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid rgba(255,255,255,.3);
+      border-radius: 50%;
+      border-top-color: #fff;
+      animation: spin 1s ease-in-out infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Floating Elements */
+    .floating {
+      animation: float 6s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+
+    /* Error State */
+    .error {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.2);
+      color: var(--error);
+      padding: 1rem;
+      border-radius: 12px;
+      margin-top: 1rem;
+    }
+
+    /* Success State */
+    .success {
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.2);
+      color: var(--success);
+      padding: 1rem;
+      border-radius: 12px;
+      margin-top: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header floating">
+      <h1><i class="fas fa-video"></i> GPT5 Video Translate</h1>
+      <p>ระบบแปลวิดีโอและสร้างเสียงพากย์อัตโนมัติด้วย AI ใช้งานง่าย ได้ผลลัพธ์คุณภาพสูง</p>
+    </div>
+
+    <div class="main-grid">
+      <!-- Input Form -->
+      <div class="card">
+        <h3><i class="fas fa-upload"></i> อัปโหลดวิดีโอ</h3>
+        
+        <form id="job-form">
+          <!-- URL Input -->
+          <div class="form-group">
+            <label for="url">
+              <i class="fas fa-link"></i> ลิงก์วิดีโอ (YouTube หรือลิงก์โดยตรง)
+            </label>
+            <input 
+              type="text" 
+              id="url" 
+              name="url" 
+              class="form-control" 
+              placeholder="https://youtube.com/watch?v=..." 
+            />
+          </div>
+
+          <!-- File Upload -->
+          <div class="form-group">
+            <label for="file">
+              <i class="fas fa-file-video"></i> หรืออัปโหลดไฟล์วิดีโอ
+            </label>
+            <div class="file-upload" id="file-upload-area">
+              <input type="file" id="file" name="file" accept="video/*" style="display: none;" />
+              <i class="fas fa-cloud-upload-alt"></i>
+              <div>
+                <strong>ลากไฟล์มาวาง หรือคลิกเพื่อเลือกไฟล์</strong><br>
+                <small>รองรับ MP4, MOV, MKV, AVI และอื่นๆ</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- Settings -->
+          <div class="input-group">
+            <div class="form-group">
+              <label for="target_language">
+                <i class="fas fa-globe"></i> ภาษาเป้าหมาย
+              </label>
+              <select id="target_language" name="target_language" class="form-control">
+                <option value="th">🇹🇭 ไทย (Thai)</option>
+                <option value="lo">🇱🇦 ลาว (Lao)</option>
+                <option value="en">🇺🇸 อังกฤษ (English)</option>
+                <option value="zh">🇨🇳 จีน (Chinese)</option>
+                <option value="ja">🇯🇵 ญี่ปุ่น (Japanese)</option>
+                <option value="es">🇪🇸 สเปน (Spanish)</option>
+                <option value="fr">🇫🇷 ฝรั่งเศส (French)</option>
+                <option value="de">🇩🇪 เยอรมัน (German)</option>
+                <option value="ko">🇰🇷 เกาหลี (Korean)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="api_key" id="api_key_label">
+                <i class="fas fa-key"></i> API Key
+              </label>
+              <input 
+                type="password" 
+                id="api_key" 
+                name="api_key" 
+                class="form-control" 
+                placeholder="sk-..." 
+              />
+              <div class="checkbox-group">
+                <input type="checkbox" id="remember" />
+                <label for="remember">จำ API Key ไว้ใน Browser</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Processing Mode & Backend -->
+          <div class="input-group">
+            <div class="form-group">
+              <label for="processing_mode">
+                <i class="fas fa-sliders-h"></i> โหมดการทำงาน
+              </label>
+              <select id="processing_mode" name="processing_mode" class="form-control">
+                <option value="offline">ออฟไลน์ (Offline)</option>
+                <option value="online">ออนไลน์ (Online - ใช้ Gemini)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="translation_backend">
+                <i class="fas fa-robot"></i> Backend การแปล
+              </label>
+              <select id="translation_backend" name="translation_backend" class="form-control">
+                <option value="openai">OpenAI</option>
+                <option value="gemini">Gemini</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="offline">Offline (NLLB-200)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Model selectors (toggle by backend) -->
+          <div class="input-group">
+            <div class="form-group" id="group_openai_model" style="display:none;">
+              <label for="openai_model"><i class="fas fa-microchip"></i> OpenAI Model</label>
+              <select id="openai_model" name="openai_model" class="form-control">
+                <option>กำลังโหลด...</option>
+              </select>
+            </div>
+            <div class="form-group" id="group_gemini_model" style="display:none;">
+              <label for="gemini_model"><i class="fas fa-microchip"></i> Gemini Model</label>
+              <select id="gemini_model" name="gemini_model" class="form-control">
+                <option>กำลังโหลด...</option>
+              </select>
+            </div>
+            <div class="form-group" id="group_openrouter_model" style="display:none;">
+              <label for="openrouter_model"><i class="fas fa-microchip"></i> OpenRouter Model</label>
+              <select id="openrouter_model" name="openrouter_model" class="form-control">
+                <option>กำลังโหลด...</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Audio Separation Settings -->
+          <div class="form-group">
+            <div class="checkbox-group">
+              <input type="checkbox" id="enable_audio_separation" name="enable_audio_separation" checked />
+              <label for="enable_audio_separation">
+                <i class="fas fa-music"></i> แยกเสียงพูดจากเพลง (เก็บเพลงเดิม)
+              </label>
+            </div>
+            <small style="color: var(--text-light); margin-left: 1.5rem;">
+              ใช้ Demucs v4 แยกเสียงพูดออกจากเพลงพื้นหลัง เพื่อการแปลที่แม่นยำและเก็บเพลงเดิมไว้
+            </small>
+          </div>
+
+          <div class="input-group" id="separation_settings" style="margin-left: 1.5rem;">
+            <div class="form-group">
+              <label for="demucs_model">
+                <i class="fas fa-cogs"></i> Demucs Model
+              </label>
+              <select id="demucs_model" name="demucs_model" class="form-control">
+                <option value="htdemucs">htdemucs (Default)</option>
+                <option value="htdemucs_ft">htdemucs_ft (Fine-tuned)</option>
+                <option value="mdx_extra">mdx_extra (High Quality)</option>
+                <option value="mdx_extra_q">mdx_extra_q (Fast)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="music_level">
+                <i class="fas fa-volume-down"></i> ระดับเพลงพื้นหลัง
+              </label>
+              <select id="music_level" name="music_level" class="form-control">
+                <option value="-15">ดัง (-15 dB)</option>
+                <option value="-18" selected>ปานกลาง (-18 dB)</option>
+                <option value="-21">เบา (-21 dB)</option>
+                <option value="-24">เบามาก (-24 dB)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Submit Button -->
+          <button type="submit" class="btn btn-primary" style="width: 100%;">
+            <i class="fas fa-play"></i> เริ่มประมวลผล
+          </button>
+        </form>
+      </div>
+
+      <!-- Status Panel -->
+      <div class="card">
+        <h3><i class="fas fa-chart-line"></i> สถานะการประมวลผล</h3>
+        
+        <div class="progress-container">
+          <div class="progress-bar">
+            <div class="progress-fill" id="bar" style="width: 0%"></div>
+          </div>
+          <div class="progress-text" id="progress-text">รอการเริ่มต้น...</div>
+        </div>
+
+        <div class="status-display" id="log">พร้อมเริ่มการทำงาน</div>
+        
+        <div id="download" class="download-section" style="display: none;">
+          <a href="#" class="btn btn-success">
+            <i class="fas fa-download"></i> ดาวน์โหลดผลลัพธ์
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Transcript Preview -->
+    <div class="card">
+      <h3><i class="fas fa-file-alt"></i> ตัวอย่างสคริปต์</h3>
+      <div class="transcript-display" id="transcript">
+        <div style="text-align: center; color: var(--text-light); padding: 2rem;">
+          <i class="fas fa-file-alt" style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.5;"></i>
+          <p>สคริปต์จะแสดงที่นี่เมื่อเริ่มประมวลผล</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('job-form');
+    const logEl = document.getElementById('log');
+    const barEl = document.getElementById('bar');
+    const progressTextEl = document.getElementById('progress-text');
+    const dlEl = document.getElementById('download');
+    const transcriptEl = document.getElementById('transcript');
+    const apiKeyEl = document.getElementById('api_key');
+    const apiKeyLabelEl = document.getElementById('api_key_label');
+    const rememberEl = document.getElementById('remember');
+    const fileUploadArea = document.getElementById('file-upload-area');
+    const fileInput = document.getElementById('file');
+    const processingModeEl = document.getElementById('processing_mode');
+    const backendEl = document.getElementById('translation_backend');
+    const openaiModelGroup = document.getElementById('group_openai_model');
+    const geminiModelGroup = document.getElementById('group_gemini_model');
+    const openrouterModelGroup = document.getElementById('group_openrouter_model');
+    const openaiModelEl = document.getElementById('openai_model');
+    const geminiModelEl = document.getElementById('gemini_model');
+    const openrouterModelEl = document.getElementById('openrouter_model');
+    const enableAudioSeparationEl = document.getElementById('enable_audio_separation');
+    const demucsModelEl = document.getElementById('demucs_model');
+    const musicLevelEl = document.getElementById('music_level');
+
+    // File upload drag and drop
+    fileUploadArea.addEventListener('click', () => fileInput.click());
+    fileUploadArea.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      fileUploadArea.classList.add('dragover');
+    });
+    fileUploadArea.addEventListener('dragleave', () => {
+      fileUploadArea.classList.remove('dragover');
+    });
+    fileUploadArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      fileUploadArea.classList.remove('dragover');
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        fileInput.files = files;
+        updateFileDisplay(files[0]);
+      }
+    });
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) {
+        updateFileDisplay(e.target.files[0]);
+      }
+    });
+
+    function updateFileDisplay(file) {
+      fileUploadArea.innerHTML = `
+        <i class="fas fa-check-circle" style="color: var(--success);"></i>
+        <div>
+          <strong>ไฟล์ที่เลือก: ${file.name}</strong><br>
+          <small>ขนาด: ${(file.size / 1024 / 1024).toFixed(2)} MB</small>
+        </div>
+      `;
+    }
+
+    // Restore API key
+    const saved = localStorage.getItem('gpt5_api_key');
+    if (saved) { 
+      apiKeyEl.value = saved; 
+      rememberEl.checked = true; 
+    }
+
+    async function loadModels() {
+      try {
+        // OpenAI
+        const openaiRes = await fetch('/models/openai');
+        if (openaiRes.ok) {
+          const data = await openaiRes.json();
+          openaiModelEl.innerHTML = '';
+          (data.list || []).forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m;
+            opt.textContent = m;
+            openaiModelEl.appendChild(opt);
+          });
+          if (data.default) openaiModelEl.value = data.default;
+        }
+        // Gemini
+        const geminiRes = await fetch('/models/gemini');
+        if (geminiRes.ok) {
+          const data = await geminiRes.json();
+          geminiModelEl.innerHTML = '';
+          (data.list || []).forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m;
+            opt.textContent = m;
+            geminiModelEl.appendChild(opt);
+          });
+          if (data.default) geminiModelEl.value = data.default;
+        }
+        // OpenRouter
+        const orRes = await fetch('/models/openrouter');
+        if (orRes.ok) {
+          const data = await orRes.json();
+          openrouterModelEl.innerHTML = '';
+          const list = Array.isArray(data.models) ? data.models : Object.keys(data.models || {});
+          (list || []).forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m;
+            opt.textContent = m;
+            openrouterModelEl.appendChild(opt);
+          });
+          if (data.default_model) openrouterModelEl.value = data.default_model;
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    function updateUIByModeAndBackend() {
+      const mode = processingModeEl.value;
+      let backend = backendEl.value;
+      if (mode === 'online') {
+        backend = 'gemini';
+        backendEl.value = 'gemini';
+        backendEl.disabled = true;
+        geminiModelGroup.style.display = '';
+        openaiModelGroup.style.display = 'none';
+        openrouterModelGroup.style.display = 'none';
+        apiKeyLabelEl.innerHTML = '<i class="fas fa-key"></i> Gemini API Key';
+        apiKeyEl.placeholder = 'Gemini API Key';
+      } else {
+        backendEl.disabled = false;
+        if (backend === 'openai') {
+          openaiModelGroup.style.display = '';
+          geminiModelGroup.style.display = 'none';
+          openrouterModelGroup.style.display = 'none';
+          apiKeyLabelEl.innerHTML = '<i class="fas fa-key"></i> OpenAI API Key';
+          apiKeyEl.placeholder = 'sk-...';
+        } else if (backend === 'gemini') {
+          openaiModelGroup.style.display = 'none';
+          geminiModelGroup.style.display = '';
+          openrouterModelGroup.style.display = 'none';
+          apiKeyLabelEl.innerHTML = '<i class="fas fa-key"></i> Gemini API Key';
+          apiKeyEl.placeholder = 'Gemini API Key';
+        } else if (backend === 'openrouter') {
+          openaiModelGroup.style.display = 'none';
+          geminiModelGroup.style.display = 'none';
+          openrouterModelGroup.style.display = '';
+          apiKeyLabelEl.innerHTML = '<i class="fas fa-key"></i> OpenRouter API Key';
+          apiKeyEl.placeholder = 'OpenRouter API Key';
+        } else { // offline
+          openaiModelGroup.style.display = 'none';
+          geminiModelGroup.style.display = 'none';
+          openrouterModelGroup.style.display = 'none';
+          apiKeyLabelEl.innerHTML = '<i class="fas fa-key"></i> API Key (ไม่จำเป็นในโหมดออฟไลน์)';
+          apiKeyEl.placeholder = '';
+        }
+      }
+    }
+
+    // Audio separation settings toggle
+    enableAudioSeparationEl.addEventListener('change', function() {
+      const separationSettings = document.getElementById('separation_settings');
+      if (this.checked) {
+        separationSettings.style.display = 'grid';
+      } else {
+        separationSettings.style.display = 'none';
+      }
+    });
+
+    // Initialize separation settings visibility
+    document.addEventListener('DOMContentLoaded', function() {
+      const separationSettings = document.getElementById('separation_settings');
+      if (enableAudioSeparationEl.checked) {
+        separationSettings.style.display = 'grid';
+      } else {
+        separationSettings.style.display = 'none';
+      }
+    });
+
+    processingModeEl.addEventListener('change', updateUIByModeAndBackend);
+    backendEl.addEventListener('change', updateUIByModeAndBackend);
+    loadModels().then(updateUIByModeAndBackend);
+
+    function setLog(msg) { 
+      logEl.textContent = msg; 
+    }
+    
+    function appendLog(msg) { 
+      logEl.textContent += "\n" + msg; 
+    }
+    
+    function setProgress(stage) {
+      const order = ['start','prepare','validate','audio_extract','asr','translate','tts','mux','done'];
+      const idx = Math.max(0, order.indexOf(stage));
+      const percentage = ((idx / (order.length - 1)) * 100);
+      barEl.style.width = percentage + '%';
+      
+      const stageNames = {
+        'start': 'เริ่มต้น',
+        'prepare': 'เตรียมไฟล์',
+        'validate': 'ตรวจสอบ',
+        'audio_extract': 'แยกเสียง',
+        'asr': 'รู้จำเสียงพูด',
+        'translate': 'แปลภาษา',
+        'tts': 'สังเคราะห์เสียง',
+        'mux': 'รวมเสียงกับวิดีโอ',
+        'done': 'เสร็จสิ้น'
+      };
+      
+      progressTextEl.textContent = `${stageNames[stage] || stage} (${Math.round(percentage)}%)`;
+    }
+
+    async function connectWS(jobId) {
+      const ws = new WebSocket(`ws://${location.host}/ws/${jobId}`);
+      ws.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data);
+          setProgress(data.stage);
+          if (data.stage === 'transcript') {
+            transcriptEl.innerHTML = `<div style="color: var(--text);">${data.detail}</div>`;
+          }
+          if (data.stage === 'translation_preview') {
+            transcriptEl.innerHTML = `<div style="color: var(--success);">${data.detail}</div>`;
+          }
+          setLog(`ขั้นตอน: ${data.stage}\nรายละเอียด: ${data.detail || ''}`);
+        } catch (e) { /* ignore */ }
+      };
+    }
+
+    async function poll(jobId) {
+      let done = false;
+      while (!done) {
+        const res = await fetch(`/status/${jobId}`);
+        if (!res.ok) { 
+          setLog('เกิดข้อผิดพลาดในการดึงสถานะ'); 
+          return; 
+        }
+        const data = await res.json();
+        setProgress(data.stage);
+        if (data.result) {
+          done = true;
+          dlEl.style.display = 'block';
+          dlEl.querySelector('a').href = `/download/${jobId}`;
+          setLog(`เสร็จสิ้น: ${data.result}`);
+          break;
+        }
+        if (data.stage === 'error') {
+          done = true; 
+          setLog(`เกิดข้อผิดพลาด: ${data.detail}`);
+          break;
+        }
+        await new Promise(r => setTimeout(r, 2000));
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      dlEl.style.display = 'none';
+
+      // Save API key if remember is checked
+      if (rememberEl.checked) {
+        localStorage.setItem('gpt5_api_key', apiKeyEl.value || '');
+      } else {
+        localStorage.removeItem('gpt5_api_key');
+      }
+
+      // Show loading state
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const originalText = submitBtn.innerHTML;
+      submitBtn.innerHTML = '<div class="loading"></div> กำลังส่งงาน...';
+      submitBtn.disabled = true;
+
+      try {
+        const fd = new FormData(form);
+        const res = await fetch('/submit', { method: 'POST', body: fd });
+        
+        if (!res.ok) { 
+          throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+        }
+        
+        const { job_id } = await res.json();
+        if (!job_id) {
+          throw new Error('ไม่ได้รับ job_id จากเซิร์ฟเวอร์');
+        }
+        
+        connectWS(job_id);
+        poll(job_id);
+        
+      } catch (error) {
+        setLog(`เกิดข้อผิดพลาด: ${error.message}`);
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
+      }
+    });
+
+    // Add some interactive effects
+    document.querySelectorAll('.form-control').forEach(input => {
+      input.addEventListener('focus', () => {
+        input.parentElement.style.transform = 'scale(1.02)';
+      });
+      
+      input.addEventListener('blur', () => {
+        input.parentElement.style.transform = 'scale(1)';
+      });
+    });
+  </script>
+</body>
+</html> 
