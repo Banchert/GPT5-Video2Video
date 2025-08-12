@@ -22,8 +22,8 @@
 
 **Windows (แนะนำ):**
 ```cmd
-# รันไฟล์ setup
-setup.bat
+# รันไฟล์ setup ใหม่
+.\start.bat dev
 ```
 - Validate file size and duration with `ffprobe`
 - Language detection and ASR via `faster-whisper`
@@ -100,3 +100,4 @@ MIT
 Notes:
 - Web UI supports URL/file input, target language, API key (stored in browser if chosen), real-time status, transcript preview, and result download.
 - For production, use the provided RQ worker and Redis to process jobs off the API thread. 
+
