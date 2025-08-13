@@ -24,7 +24,10 @@ try:
     import librosa
     import soundfile as sf
 except ImportError as e:
-    logging.warning(f"Some diarization dependencies not available: {e}")
+    # Suppress warning in production - diarization is optional
+    import os
+    if os.getenv("SUPPRESS_DIARIZATION_WARNING", "false").lower() != "true":
+        logging.info(f"Optional: pyannote.audio not installed - speaker diarization disabled")
 
 from ..utils.timestamp_manager import SpeakerProfile, VoiceType, VoiceMatcher
 

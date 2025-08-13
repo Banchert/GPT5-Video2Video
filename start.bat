@@ -43,30 +43,32 @@ if defined CHROME_PATH (
     start "" http://127.0.0.1:8000/
 )
 
-REM Optionally start Frontend (Vite) only in DEV mode
-if /I "%1"=="dev" (
-  echo [FRONTEND] Launching Vite dev server at http://localhost:5959 ...
+REM Start Frontend (Vite) by default, unless "backend-only" is specified
+if /I NOT "%1"=="backend-only" (
+  echo [FRONTEND] Launching Vite dev server at http://localhost:5960 ...
   if exist "frontend" (
-    start "Frontend" cmd /k "cd /d %CD%\frontend && npm install && npm run dev -- --host 0.0.0.0 --port 5959"
+    start "Frontend" cmd /k "cd /d %CD%\frontend && npm install && npm run dev -- --host 0.0.0.0 --port 5960"
     REM Wait for frontend to start before opening browser
     timeout /t 5 /nobreak >nul
     if defined CHROME_PATH (
       echo [BROWSER] Opening Frontend in Google Chrome...
-      start "" "%CHROME_PATH%" http://localhost:5959/
+      start "" "%CHROME_PATH%" http://localhost:5960/
     ) else (
       echo [BROWSER] Chrome not found, using default browser...
-      start "" http://localhost:5959/
+      start "" http://localhost:5960/
     )
   ) else (
     echo [WARN] frontend folder not found. Skipping Vite dev server.
   )
+) else (
+  echo [INFO] Running in backend-only mode. Skipping Frontend.
 )
 
 echo.
 echo ✅ Started.
 echo    Backend:  http://127.0.0.1:8000
-if /I "%1"=="dev" (
-    echo    Frontend: http://localhost:5959
+if /I NOT "%1"=="backend-only" (
+    echo    Frontend: http://localhost:5960
 )
 if defined CHROME_PATH (
     echo    Browser:  Google Chrome ^(Auto-launched^)

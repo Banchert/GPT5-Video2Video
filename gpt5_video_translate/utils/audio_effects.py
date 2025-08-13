@@ -1,6 +1,8 @@
 from __future__ import annotations
 from pathlib import Path
 from typing import Optional
+import numpy as np
+import soundfile as sf
 
 from .ffmpeg import ensure_ffmpeg, run
 
@@ -63,5 +65,35 @@ def apply_effect(input_wav: str, output_wav: str, effect: Optional[str]) -> str:
     ]
     run(cmd)
     return output_wav
+
+
+def create_silent_audio(output_path: Path, duration_seconds: float, sample_rate: int = 44100) -> None:
+    """Create a silent audio file with specified duration"""
+    try:
+        # Create silent audio data
+        num_samples = int(duration_seconds * sample_rate)
+        silent_data = np.zeros(num_samples, dtype=np.float32)
+        
+        # Save as WAV file
+        sf.write(str(output_path), silent_data, sample_rate)
+        print(f"   📢 Created silent audio: {duration_seconds:.2f}s -> {output_path}")
+        
+    except Exception as e:
+        print(f"   ❌ Failed to create silent audio: {e}")
+        
+        # Fallback: use FFmpeg to create silent audio
+        try:
+            ensure_ffmpeg()
+            run([
+                "ffmpeg", "-y",
+                "-f", "lavfi",
+                "-i", f"anullsrc=channel_layout=mono:sample_rate={sample_rate}",
+                "-t", str(duration_seconds),
+                str(output_path)
+            ])
+            print(f"   📢 Created silent audio (ffmpeg): {duration_seconds:.2f}s -> {output_path}")
+        except Exception as e2:
+            print(f"   ❌ FFmpeg fallback also failed: {e2}")
+            raise
 
 

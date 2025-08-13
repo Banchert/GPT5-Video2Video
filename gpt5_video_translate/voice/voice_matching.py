@@ -3,9 +3,10 @@ from typing import Dict, List
 from ..workflow_types import SpeakerSegment
 
 # Simple heuristic mapping by language/desired target
+# Edge TTS has native Lao voices available!
 EDGE_TTS_VOICES_LAO = [
-    ("lo-LA-PhetNeural", "male"),
-    ("lo-LA-KeomanyNeural", "female"),
+    ("lo-LA-ChanthavongNeural", "male"),    # Native Lao male voice
+    ("lo-LA-KeomanyNeural", "female"),      # Native Lao female voice
 ]
 EDGE_TTS_VOICES_THAI = [
     ("th-TH-NiwatNeural", "male"),

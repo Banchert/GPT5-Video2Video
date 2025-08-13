@@ -11,7 +11,7 @@ export default function App() {
   const [forceDirect] = useState(false);
   const [demucsModel] = useState('htdemucs');
   const [musicLevel] = useState('-18');
-  const [processingMode, setProcessingMode] = useState('offline');
+  const [processingMode, setProcessingMode] = useState('online');
   const [openaiModel] = useState('gpt-4o-mini');
   const [geminiModel] = useState('gemini-pro');
   const [openrouterModel] = useState('');
@@ -21,6 +21,7 @@ export default function App() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [jobResult, setJobResult] = useState<any>(null);
   const [showVideoPlayer, setShowVideoPlayer] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -36,6 +37,31 @@ export default function App() {
   // Handle file selection
   const handleFileSelect = useCallback((file: File) => {
     setSelectedFile(file);
+  }, []);
+
+  const handleDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    const files = e.dataTransfer.files;
+    if (files && files.length > 0) {
+      const file = files[0];
+      setSelectedFile(file);
+      // Clear URL if a file is dropped
+      setUrl('');
+    }
   }, []);
 
   // Handle form submission
@@ -67,12 +93,17 @@ export default function App() {
       const formData = new FormData();
       if (selectedFile) {
         formData.append('file', selectedFile);
+        console.log('Sending file:', selectedFile.name, selectedFile.type, selectedFile.size);
+      } else if (url.trim()) {
+        formData.append('url', url.trim());
+        console.log('Sending URL:', url.trim());
       } else {
-        formData.append('url', url);
+        throw new Error('กรุณาใส่ URL หรือเลือกไฟล์');
       }
       
       formData.append('target_language', target);
       formData.append('translation_backend', backend);
+      formData.append('backend', backend); // alias for compatibility
       formData.append('api_key', apiKey);
       formData.append('processing_mode', processingMode);
       formData.append('enable_audio_separation', enableAudioSeparation.toString());
@@ -85,13 +116,21 @@ export default function App() {
       if (backend === 'gemini') formData.append('gemini_model', geminiModel);
       if (backend === 'openrouter') formData.append('openrouter_model', openrouterModel);
 
-      const response = await fetch('http://127.0.0.1:8000/submit', {
+      console.log('Sending form data to backend...');
+                    const response = await fetch('http://127.0.0.1:8001/submit', {
         method: 'POST',
         body: formData
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        const errorText = await response.text();
+        console.error('Backend error response:', errorText);
+        try {
+          const errorData = JSON.parse(errorText);
+          throw new Error(`Backend Error: ${errorData.error || errorData.detail || 'Unknown error'}`);
+        } catch {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}\nDetails: ${errorText}`);
+        }
       }
 
       const result = await response.json();
@@ -101,84 +140,119 @@ export default function App() {
         throw new Error('No job ID received from server');
       }
       
-      // Connect to WebSocket for real-time progress
-      const ws = new WebSocket(`ws://127.0.0.1:8000/ws/${jobId}`);
+      console.log('Job submitted successfully:', jobId);
       
-      ws.onmessage = (event) => {
-        const data = JSON.parse(event.data);
-        
-        // Update progress based on real Backend data
-        
-        // Map Backend stages to progress percentage and Thai display text
-        const stageMap = {
-          'queued': { progress: 5, text: 'รอเข้าคิว' },
-          'start': { progress: 10, text: 'เริ่มต้นการประมวลผล' },
-          'downloading': { progress: 15, text: 'ดาวน์โหลด/เตรียมไฟล์อินพุต' },
-          'extracting': { progress: 25, text: 'แยกเสียงออกจากวิดีโอ' },
-          'separating': { progress: 35, text: 'แยกเสียงพูดจากเพลงพื้นหลัง' },
-          'diarization': { progress: 45, text: 'วิเคราะห์ผู้พูดและเสียง' },
-          'transcribing': { progress: 55, text: 'รู้จำเสียงพูดและตรวจจับภาษา' },
-          'rebalancing': { progress: 65, text: 'ปรับสมดุลส่วนย่อย' },
-          'translating': { progress: 75, text: 'แปลภาษา' },
-          'synthesizing': { progress: 85, text: 'สังเคราะห์เสียงพากย์' },
-          'muxing': { progress: 95, text: 'รวมเสียงกับวิดีโอ' },
-          'done': { progress: 100, text: 'เสร็จสิ้น' },
-          'error': { progress: 0, text: 'เกิดข้อผิดพลาด' }
-        };
-        
-        const stageInfo = stageMap[data.stage] || { progress: 0, text: data.stage || 'ไม่ทราบสถานะ' };
-        
-        // Use Thai text from mapping, fallback to detail or original stage
-        const displayText = stageInfo.text || data.detail || data.stage || 'กำลังประมวลผล...';
-        setCurrentStage(displayText);
-        setProgress(stageInfo.progress);
-        
-        // Handle completion
-        if (data.stage === 'done' || data.result) {
-          setIsProcessing(false);
-          setProgress(100);
-          setCurrentStage('เสร็จสิ้น - พร้อมดาวน์โหลด');
-          setJobResult(data);
-          setShowVideoPlayer(true);
-          ws.close();
+      // Use HTTP polling instead of WebSocket for better reliability
+      const pollInterval = setInterval(async () => {
+        try {
+          const statusResponse = await fetch(`http://127.0.0.1:8001/status/${jobId}`);
           
-          // Show download link or video player
-          if (data.result) {
-            setCurrentStage(`เสร็จสิ้น - ไฟล์: ${data.result}`);
+          if (!statusResponse.ok) {
+            console.error('Status check failed:', statusResponse.status);
+            return;
           }
+          
+          const statusData = await statusResponse.json();
+          console.log('Status update:', statusData);
+          
+          // Map Backend stages to progress percentage and Thai display text
+          const stageMap = {
+            'start': { progress: 10, text: 'เริ่มต้นการประมวลผล' },
+            'prepare': { progress: 15, text: 'เตรียมไฟล์อินพุต' },
+            'validate': { progress: 20, text: 'ตรวจสอบไฟล์' },
+            'audio_extract': { progress: 25, text: 'แยกเสียงออกจากวิดีโอ' },
+            'separation': { progress: 30, text: 'แยกเสียงพูดจากเพลงพื้นหลัง' },
+            'diarization': { progress: 35, text: 'วิเคราะห์ผู้พูดและเสียง' },
+            'asr': { progress: 45, text: 'รู้จำเสียงพูดและตรวจจับภาษา' },
+            'rebalance': { progress: 55, text: 'ปรับสมดุลส่วนย่อย' },
+            'translation': { progress: 65, text: 'แปลภาษา' },
+            'mode': { progress: 50, text: 'เลือกโหมดการแปล' },
+            'tts_edge_start': { progress: 75, text: 'เริ่มสังเคราะห์เสียงพากย์' },
+            'tts': { progress: 80, text: 'สังเคราะห์เสียงพากย์' },
+            'mux': { progress: 90, text: 'รวมเสียงกับวิดีโอ' },
+            'done': { progress: 100, text: 'เสร็จสิ้น' },
+            'completed': { progress: 100, text: 'เสร็จสิ้น' },
+            'failed': { progress: 0, text: 'เกิดข้อผิดพลาด' },
+            'error': { progress: 0, text: 'เกิดข้อผิดพลาด' }
+          };
+          
+          const stage = statusData.status || statusData.stage || 'unknown';
+          const stageInfo = (stageMap as any)[stage] || { 
+            progress: statusData.progress || 0, 
+            text: statusData.detail || stage || 'กำลังประมวลผล...' 
+          };
+          
+          // Update progress
+          setProgress(stageInfo.progress);
+          setCurrentStage(stageInfo.text);
+          
+          // Check for completion or error
+          if (stage === 'completed' || stage === 'done') {
+            setIsProcessing(false);
+            setProgress(100);
+            setCurrentStage('เสร็จสิ้น - พร้อมดาวน์โหลด');
+            
+            const resultData = { 
+              ...statusData, 
+              job_id: jobId,
+              result: statusData.output_path || statusData.result
+            };
+            setJobResult(resultData);
+            setShowVideoPlayer(true);
+            
+            if (statusData.output_path) {
+              setCurrentStage(`เสร็จสิ้น - ไฟล์: ${statusData.output_path}`);
+            }
+            
+            clearInterval(pollInterval);
+            
+          } else if (stage === 'failed' || stage === 'error') {
+            setIsProcessing(false);
+            const errorMsg = statusData.error || statusData.detail || 'เกิดข้อผิดพลาดไม่ทราบสาเหตุ';
+            setCurrentStage(`เกิดข้อผิดพลาด: ${errorMsg}`);
+            clearInterval(pollInterval);
+          }
+          
+        } catch (error) {
+          console.error('Status polling error:', error);
+          // Don't stop polling on single error, might be temporary
         }
-        
-        // Handle errors
-        if (data.stage === 'error') {
-          setIsProcessing(false);
-          setCurrentStage('เกิดข้อผิดพลาด');
-          ws.close();
-        }
-      };
+      }, 2000); // Poll every 2 seconds
       
-      ws.onerror = () => {
-        setIsProcessing(false);
-        setCurrentStage('เกิดข้อผิดพลาดในการเชื่อมต่อ');
-      };
-      
-      ws.onclose = () => {
+      // Clean up polling after 10 minutes max
+      setTimeout(() => {
+        clearInterval(pollInterval);
         if (isProcessing) {
           setIsProcessing(false);
-          setCurrentStage('การเชื่อมต่อถูกตัด');
+          setCurrentStage('หมดเวลา - กรุณาลองใหม่อีกครั้ง');
         }
-      };
+      }, 600000);
 
     } catch (error) {
       setIsProcessing(false);
+      setProgress(0);
+      setCurrentStage(`เกิดข้อผิดพลาด: ${error}`);
+      console.error('Submit error:', error);
       alert(`เกิดข้อผิดพลาด: ${error}`);
     }
   }, [url, selectedFile, backend, apiKey, target, processingMode, enableAudioSeparation, demucsModel, musicLevel, enableDiarization, forceDirect, openaiModel, geminiModel, openrouterModel, rememberApiKey]);
 
   return (
-    <div style={{
-      fontFamily: 'Inter, "Noto Sans Thai", system-ui, sans-serif',
-      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-      minHeight: '100vh',
+    <>
+      <style>{`
+        @keyframes spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        @keyframes pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.5; }
+        }
+      `}</style>
+      <div style={{
+        fontFamily: 'Inter, "Noto Sans Thai", system-ui, sans-serif',
+        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        minHeight: '100vh',
       color: '#334155',
       lineHeight: '1.6'
     }}>
@@ -285,20 +359,23 @@ export default function App() {
                 </label>
                 <div 
                   onClick={() => fileInputRef.current?.click()}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
                   style={{
-                    border: '2px dashed #e2e8f0',
+                    border: isDragging ? '2px solid #10b981' : '2px dashed #cbd5e1',
                     borderRadius: '12px',
                     padding: '2rem',
                     textAlign: 'center',
                     cursor: 'pointer',
                     transition: 'all 0.3s ease',
-                    background: 'rgba(59, 130, 246, 0.05)'
+                    background: isDragging ? 'rgba(16, 185, 129, 0.08)' : 'rgba(59, 130, 246, 0.05)'
                   }}
                 >
                   <input 
                     ref={fileInputRef}
                     type="file" 
-                    accept="video/*" 
+                    accept="video/*,audio/*" 
                     style={{ display: 'none' }}
                     onChange={(e) => e.target.files?.[0] && handleFileSelect(e.target.files[0])}
                   />
@@ -497,7 +574,20 @@ export default function App() {
                   opacity: isProcessing ? 0.6 : 1
                 }}
               >
-                ▶️ เริ่มประมวลผล
+                {isProcessing ? (
+                  <>
+                    <span style={{
+                      display: 'inline-block',
+                      animation: 'spin 2s linear infinite',
+                      marginRight: '0.5rem'
+                    }}>⏳</span>
+                    กำลังประมวลผล... ({Math.round(progress)}%)
+                  </>
+                ) : (
+                  <>
+                    🚀 เริ่มแปลเลย!
+                  </>
+                )}
               </button>
             </form>
           </div>
@@ -545,9 +635,15 @@ export default function App() {
               <div style={{
                 fontSize: '0.9rem',
                 color: '#64748b',
-                textAlign: 'center'
+                textAlign: 'center',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
               }}>
-                {currentStage}
+                <span>{currentStage}</span>
+                <span style={{ fontWeight: 'bold', color: '#3b82f6' }}>
+                  {Math.round(progress)}%
+                </span>
               </div>
             </div>
 
@@ -566,6 +662,40 @@ export default function App() {
             }}>
               {isProcessing ? 'กำลังประมวลผล...' : 'พร้อมเริ่มการทำงาน'}
             </div>
+            
+            {/* TTS Logs Display */}
+            {isProcessing && (
+              <div style={{
+                background: '#0f172a',
+                color: '#94a3b8',
+                padding: '1rem',
+                borderRadius: '12px',
+                fontFamily: 'Monaco, Menlo, monospace',
+                fontSize: '0.8rem',
+                maxHeight: '200px',
+                overflowY: 'auto',
+                marginBottom: '1rem'
+              }}>
+                <div style={{ color: '#60a5fa', marginBottom: '0.5rem', fontWeight: '600' }}>
+                  📝 TTS Logs:
+                </div>
+                {jobResult?.logs ? jobResult.logs.map((msg: any, index: number) => {
+                  try {
+                    const data = typeof msg === 'string' ? JSON.parse(msg || '{}') : msg;
+                    if (data.detail && (data.detail.includes('TTS') || data.detail.includes('tts'))) {
+                      return (
+                        <div key={index} style={{ marginBottom: '0.25rem', color: '#10b981' }}>
+                          {data.detail}
+                        </div>
+                      );
+                    }
+                    return null;
+                  } catch {
+                    return null;
+                  }
+                }) : <div style={{ color: '#64748b' }}>ไม่มี logs</div>}
+              </div>
+            )}
                          </div>
              </div>
 
@@ -604,7 +734,7 @@ export default function App() {
                        backgroundColor: '#000'
                      }}
                    >
-                     <source src={`http://127.0.0.1:8000/download/${jobResult.job_id || 'unknown'}`} type="video/mp4" />
+                     <source src={`http://127.0.0.1:8001/download/${jobResult.job_id}`} type="video/mp4" />
                      เบราว์เซอร์ของคุณไม่รองรับการแสดงวิดีโอ
                    </video>
                  </div>
@@ -616,7 +746,7 @@ export default function App() {
                    gap: '1rem'
                  }}>
                    <a 
-                     href={`http://127.0.0.1:8000/download/${jobResult.job_id || 'unknown'}`}
+                     href={`http://127.0.0.1:8001/download/${jobResult.job_id}`}
                      download
                      style={{
                        display: 'inline-flex',
@@ -640,7 +770,7 @@ export default function App() {
                    </a>
                    
                    <a 
-                     href={`http://127.0.0.1:8000/artifacts/${jobResult.job_id || 'unknown'}`}
+                     href={`http://127.0.0.1:8001/artifacts/${jobResult.job_id}`}
                      download
                      style={{
                        display: 'inline-flex',
@@ -692,7 +822,6 @@ export default function App() {
                  >
                    🔄 เริ่มงานใหม่
                  </button>
-                 </div>
                </div>
              )}
 
@@ -737,6 +866,7 @@ export default function App() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

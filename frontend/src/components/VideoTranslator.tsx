@@ -73,7 +73,7 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
     }
 
     // Last resort
-    return `ws://127.0.0.1:8000/ws/${jobId}`
+    return `ws://127.0.0.1:8001/ws/${jobId}`
   }, [])
   
   // Handle file upload

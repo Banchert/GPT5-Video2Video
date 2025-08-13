@@ -52,10 +52,17 @@ class HardwareManager:
         cpu_percent = psutil.cpu_percent(interval=1)
         memory = psutil.virtual_memory()
         
-        # Check GPU availability - Force CPU mode to avoid CUDA errors
-        gpu_available = False  # Force CPU mode
-        gpu_count = 0
+        # Check GPU availability 
+        gpu_available = torch.cuda.is_available()
+        gpu_count = torch.cuda.device_count() if gpu_available else 0
         gpu_memory = []
+        
+        if gpu_available:
+            for i in range(gpu_count):
+                try:
+                    gpu_memory.append(torch.cuda.get_device_properties(i).total_memory)
+                except Exception:
+                    gpu_memory.append(0)
         
         return HardwareInfo(
             cpu_count=cpu_count,
@@ -143,14 +150,17 @@ class HardwareManager:
         memory = psutil.virtual_memory()
         
         gpu_usage = {}
-        # Force CPU mode to avoid CUDA errors
-        # if self.hardware_info.gpu_available:
-        #     for i in range(self.hardware_info.gpu_count):
-        #         gpu_usage[f"gpu_{i}"] = {
-        #             "memory_used": torch.cuda.memory_allocated(i),
-        #             "memory_total": torch.cuda.get_device_properties(i).total_memory,
-        #             "utilization": torch.cuda.utilization(i) if hasattr(torch.cuda, 'utilization') else 0
-        #         }
+        if self.hardware_info.gpu_available:
+            for i in range(self.hardware_info.gpu_count):
+                try:
+                    gpu_usage[f"gpu_{i}"] = {
+                        "memory_used": torch.cuda.memory_allocated(i),
+                        "memory_total": torch.cuda.get_device_properties(i).total_memory,
+                        "memory_cached": torch.cuda.memory_reserved(i),
+                        "name": torch.cuda.get_device_name(i)
+                    }
+                except Exception:
+                    gpu_usage[f"gpu_{i}"] = {"error": "Unable to get GPU info"}
         
         return {
             "cpu_percent": cpu_percent,

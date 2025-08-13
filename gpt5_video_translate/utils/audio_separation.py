@@ -18,14 +18,16 @@ class AudioSeparator:
         self._ensure_demucs_installed()
     
     def _ensure_demucs_installed(self):
-        """Ensure Demucs is installed and available"""
+        """Ensure Demucs is installed and available.
+        We avoid hard-failing the whole pipeline; callers may catch and fallback.
+        """
         try:
-            import demucs
-            logger.info(f"Demucs {demucs.__version__} is available")
-        except ImportError:
-            raise ImportError(
-                "Demucs not installed. Install with: pip install demucs"
-            )
+            import demucs  # noqa: F401
+            # If import works, demucs CLI should also be available via package entrypoint
+            logger.info("Demucs is available")
+        except ImportError as e:
+            # Raise a clearer error for the separation stage while allowing pipeline to handle it
+            raise ImportError("demucs_missing") from e
     
     async def separate_audio(
         self, 

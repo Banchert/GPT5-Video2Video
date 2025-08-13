@@ -35,7 +35,7 @@ class Config:
     max_duration_min: int = 240
 
     tts_engine: str = "edge"
-    edge_tts_voice_default: str = "th-TH-NiwatNeural"  # default; Lao will be auto-picked when target_language is lo
+    edge_tts_voice_default: str = "lo-LA-ChanthavongNeural"  # default; Lao voice for Lao language
 
     translation_backend: str = "openai"  # openai|gemini|openrouter|offline
     openrouter_model: str = "openai/gpt-4o-mini"  # Default OpenRouter model
@@ -44,7 +44,7 @@ class Config:
 
     output_dir: Path = Path("outputs")
     temp_dir: Path = Path(".temp")
-    device: str = "cpu"  # auto|cpu|cuda - forced to CPU to avoid CUDA errors
+    device: str = "auto"  # auto|cpu|cuda - GPU acceleration with fallback
 
     enable_diarization: bool = False
     keep_music: bool = False
@@ -54,8 +54,8 @@ class Config:
     # Offline models
     models_dir: Path = Path(".models")
     offline_model_name: str = "facebook/nllb-200-distilled-600M"
-    offline_device: str = "cpu"
-    offline_batch_size: int = 8
+    offline_device: str = "auto"
+    offline_batch_size: int = 32  # Optimized for RTX 4090
 
     # Segment Rebalancer
     rebalancer_enable: bool = True
@@ -92,18 +92,18 @@ class Config:
             max_file_mb=_env_int("MAX_FILE_MB", 1500),
             max_duration_min=_env_int("MAX_DURATION_MIN", 240),
             tts_engine=os.getenv("TTS_ENGINE", "edge"),
-            edge_tts_voice_default=os.getenv("EDGE_TTS_VOICE_DEFAULT", "th-TH-NiwatNeural"),
+            edge_tts_voice_default=os.getenv("EDGE_TTS_VOICE_DEFAULT", "lo-LA-ChanthavongNeural"),
             translation_backend=os.getenv("TRANSLATION_BACKEND", "openai"),
             openrouter_model=os.getenv("OPENROUTER_MODEL", "openai/gpt-4o-mini"),
             openai_model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
             gemini_model=os.getenv("GEMINI_MODEL", "gemini-pro"),
             output_dir=Path(os.getenv("OUTPUT_DIR", "outputs")),
             temp_dir=Path(os.getenv("TEMP_DIR", ".temp")),
-            device=os.getenv("DEVICE", "cpu"),
+            device=os.getenv("DEVICE", "auto"),
             models_dir=Path(os.getenv("MODELS_DIR", ".models")),
             offline_model_name=os.getenv("OFFLINE_MODEL_NAME", "facebook/nllb-200-distilled-600M"),
-            offline_device=os.getenv("OFFLINE_DEVICE", "cpu"),
-            offline_batch_size=_env_int("OFFLINE_BATCH_SIZE", 8),
+            offline_device=os.getenv("OFFLINE_DEVICE", "auto"),
+            offline_batch_size=_env_int("OFFLINE_BATCH_SIZE", 32),
             rebalancer_enable=os.getenv("REBALANCER_ENABLE", "true").lower() in ("1", "true", "yes"),
             rebalancer_max_chars=_env_int("REBALANCER_MAX_CHARS", 100),
             rebalancer_target_chars=_env_int("REBALANCER_TARGET_CHARS", 60),
@@ -113,7 +113,8 @@ class Config:
             processing_mode=os.getenv("PROCESSING_MODE", "offline"),
             online_use_gemini=os.getenv("ONLINE_USE_GEMINI", "true").lower() in ("1", "true", "yes"),
             enable_audio_separation=os.getenv("ENABLE_AUDIO_SEPARATION", "true").lower() in ("1", "true", "yes"),
-            demucs_model=os.getenv("DEMUSC_MODEL", "htdemucs"),
+            # Fix env var name: support both DEMUCS_MODEL (correct) and legacy DEMUSC_MODEL typo
+            demucs_model=os.getenv("DEMUCS_MODEL", os.getenv("DEMUSC_MODEL", "htdemucs")),
             vocals_gain_db=_env_float("VOCALS_GAIN_DB", 0.0),
             instrumental_gain_db=_env_float("INSTRUMENTAL_GAIN_DB", -3.0),
             music_target_level_db=_env_float("MUSIC_TARGET_LEVEL_DB", -18.0),
@@ -142,7 +143,7 @@ class Config:
             max_file_mb=int(d.get("max_file_mb", 1500)),
             max_duration_min=int(d.get("max_duration_min", 240)),
             tts_engine=d.get("tts_engine", "edge"),
-            edge_tts_voice_default=d.get("edge_tts_voice_default", "th-TH-NiwatNeural"),
+            edge_tts_voice_default=d.get("edge_tts_voice_default", "lo-LA-ChanthavongNeural"),
             translation_backend=d.get("translation_backend", "openai"),
             openrouter_model=d.get("openrouter_model", "openai/gpt-4o-mini"),
             openai_model=d.get("openai_model", "gpt-4o-mini"),
@@ -153,7 +154,7 @@ class Config:
             models_dir=Path(d.get("models_dir", ".models")),
             offline_model_name=d.get("offline_model_name", "facebook/nllb-200-distilled-600M"),
             offline_device=d.get("offline_device", "cpu"),
-            offline_batch_size=int(d.get("offline_batch_size", 8)),
+            offline_batch_size=int(d.get("offline_batch_size", 32)),
             rebalancer_enable=bool(d.get("rebalancer_enable", True)),
             rebalancer_max_chars=int(d.get("rebalancer_max_chars", 100)),
             rebalancer_target_chars=int(d.get("rebalancer_target_chars", 60)),

@@ -125,7 +125,7 @@ export default defineConfig({
     }
   },
   server: {
-    port: 5959,
+    port: 5960,
     host: true,
     open: true,
     cors: true,

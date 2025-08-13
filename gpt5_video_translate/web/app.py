@@ -1,5 +1,5 @@
 from __future__ import annotations
-from fastapi import FastAPI, UploadFile, Form, BackgroundTasks, Response, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, UploadFile, File, Form, BackgroundTasks, Response, WebSocket, WebSocketDisconnect, Request
 from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pathlib import Path
@@ -17,6 +17,7 @@ from ..pipeline import run_pipeline
 from .queue import get_queue, worker_run
 from ..utils.ffmpeg import ensure_ffmpeg
 from ..input_handler import get_input_handler, AudioQuality
+from ..utils.background_tasks import initialize_background_tasks, cleanup_background_tasks, schedule_file_cleanup
 from datetime import datetime
 
 app = FastAPI(title="GPT5 Video Translate")
@@ -28,6 +29,42 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Background task manager
+background_manager = None
+
+@app.on_event("startup")
+async def startup_event():
+    """Initialize background tasks on startup"""
+    global background_manager
+    try:
+        # Load TTS performance config
+        config_path = Path(__file__).parent.parent / "config" / "tts_performance_config.json"
+        config = {}
+        if config_path.exists():
+            with open(config_path, 'r', encoding='utf-8') as f:
+                tts_config = json.load(f)
+                config = {
+                    "temp_cleanup_interval": tts_config.get("temp_cleanup_interval", 300),
+                    "stats_report_interval": 600,
+                    "max_temp_age_hours": 24,
+                    "max_temp_size_gb": 5
+                }
+        
+        background_manager = await initialize_background_tasks(config)
+        print("🚀 Background tasks initialized")
+    except Exception as e:
+        print(f"⚠️ Failed to initialize background tasks: {e}")
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Cleanup background tasks on shutdown"""
+    global background_manager
+    try:
+        await cleanup_background_tasks()
+        print("🛑 Background tasks cleaned up")
+    except Exception as e:
+        print(f"⚠️ Failed to cleanup background tasks: {e}")
 
 JOBS: dict[str, dict] = {}
 
@@ -84,13 +121,51 @@ def _progress_cb_factory(job_id: str):
         if job is not None:
             job["stage"] = stage
             job["detail"] = detail
-            _log(job_id, f"stage={stage} detail={detail}")
+            # Set progress based on stage
+            if stage == "start":
+                job["progress"] = 0
+            elif stage == "prepare":
+                job["progress"] = 10
+            elif stage == "validate":
+                job["progress"] = 15
+            elif stage == "audio_extract":
+                job["progress"] = 20
+            elif stage == "separation":
+                job["progress"] = 25
+            elif stage == "diarization":
+                job["progress"] = 30
+            elif stage == "asr":
+                job["progress"] = 40
+            elif stage == "rebalance":
+                job["progress"] = 50
+            elif stage == "translation":
+                job["progress"] = 60
+            elif stage == "tts":
+                job["progress"] = 80
+            elif stage == "mux":
+                job["progress"] = 90
+            elif stage == "done":
+                job["progress"] = 100
+            elif stage == "error":
+                job["progress"] = 0
+            
+            _log(job_id, f"stage={stage} detail={detail} progress={job.get('progress', 0)}")
     return _cb
 
 
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/settings", response_class=HTMLResponse)
+async def settings_page():
+    """หน้า Settings สำหรับการตั้งค่าการแปลภาษา"""
+    settings_path = Path(__file__).parent / "settings.html"
+    if settings_path.exists():
+        return HTMLResponse(content=settings_path.read_text(encoding="utf-8"))
+    else:
+        return HTMLResponse(content="<h1>Settings page not found</h1>")
 
 
 @app.get("/system/summary")
@@ -140,20 +215,59 @@ async def websocket_endpoint(websocket: WebSocket, job_id: str):
     await websocket.accept()
     try:
         while True:
-            data = JOBS.get(job_id, {})
-            await websocket.send_json(data)
+            job = JOBS.get(job_id, {})
+            if not job:
+                # Job not found, send error and close
+                await websocket.send_json({
+                    "type": "error",
+                    "message": "Job not found",
+                    "stage": "error"
+                })
+                break
+            
+            # Send current job status
+            await websocket.send_json({
+                "type": "status",
+                "stage": job.get("stage", "unknown"),
+                "detail": job.get("detail", ""),
+                "result": job.get("result", ""),
+                "progress": job.get("progress", 0)
+            })
+            
+            # If job is complete or failed, close connection
+            if job.get("stage") in ("done", "error"):
+                await websocket.send_json({
+                    "type": "complete",
+                    "stage": job.get("stage"),
+                    "result": job.get("result", ""),
+                    "detail": job.get("detail", "")
+                })
+                break
+            
             await asyncio.sleep(1.0)
     except WebSocketDisconnect:
+        return
+    except Exception as e:
+        try:
+            await websocket.send_json({
+                "type": "error",
+                "message": f"WebSocket error: {str(e)}",
+                "stage": "error"
+            })
+        except:
+            pass
         return
 
 
 @app.post("/submit")
 async def submit(
     background_tasks: BackgroundTasks,
+    request: Request,
     url: str = Form(""),
     target_language: str = Form("th"),
     api_key: str = Form(""),
     translation_backend: str = Form("openai"),
+    backend: str | None = Form(None),  # alias from FE
     diarization: str = Form("False"),
     openrouter_model: str | None = Form(None),
     openai_model: str | None = Form(None),
@@ -163,14 +277,58 @@ async def submit(
     demucs_model: str = Form("htdemucs"),
     music_level: str = Form("-18"),
     force_direct: str = Form("false"),  # new flag
-    file: UploadFile | None = None,
+    file: UploadFile | None = File(None),
 ):
+    # Add debug logging
+    print(f"DEBUG: Submit endpoint called")
+    print(f"DEBUG: URL: {url}")
+    # Inspect raw content-type and size
+    try:
+        ct = request.headers.get('content-type')
+        print(f"DEBUG: Content-Type: {ct}")
+    except Exception:
+        pass
+    try:
+        # FastAPI UploadFile streams; size unknown before reading. Check presence of field names.
+        form_names = []
+        try:
+            # Peek manually at form fields if UploadFile is None
+            pass
+        except Exception:
+            pass
+    except Exception:
+        pass
+    print(f"DEBUG: File: {file.filename if file else 'None'}")
+    print(f"DEBUG: Target language: {target_language}")
+    print(f"DEBUG: Backend: {translation_backend}")
+    print(f"DEBUG: API key length: {len(api_key) if api_key else 0}")
     try:
         cfg = Config.load()
         cfg.target_language = target_language or cfg.target_language
         cfg.translation_backend = translation_backend or cfg.translation_backend
+        # Accept alias 'backend' from frontend; map 'nllb' to 'offline'
+        if backend:
+            be = backend.strip().lower()
+            if be == "nllb":
+                be = "offline"
+            cfg.translation_backend = be
         cfg.enable_diarization = diarization.lower() == "true"
         cfg.processing_mode = processing_mode or cfg.processing_mode
+        # Wire separation controls from form
+        try:
+            cfg.enable_audio_separation = enable_audio_separation.lower() in ("1", "true", "yes")
+        except Exception:
+            pass
+        try:
+            if demucs_model:
+                cfg.demucs_model = demucs_model
+        except Exception:
+            pass
+        try:
+            if music_level:
+                cfg.music_target_level_db = float(music_level)
+        except Exception:
+            pass
         
         if translation_backend == "openrouter" and openrouter_model:
             cfg.openrouter_model = openrouter_model
@@ -194,13 +352,20 @@ async def submit(
         
         if file and file.filename:
             # Process uploaded file
+            print(f"DEBUG: Processing uploaded file: {file.filename}")
             dest = work_dir / file.filename
             with dest.open("wb") as f:
                 shutil.copyfileobj(file.file, f)
             
+            print(f"DEBUG: File saved to: {dest}")
+            print(f"DEBUG: File size: {dest.stat().st_size} bytes")
+            
             # Validate and process file
             is_valid, errors = input_handler.validate_file(dest)
+            print(f"DEBUG: File validation result: {is_valid}, errors: {errors}")
+            
             if not is_valid:
+                print(f"DEBUG: File validation failed: {errors}")
                 return JSONResponse({"error": f"Invalid file: {'; '.join(errors)}"}, status_code=400)
             
             input_source = str(dest)
@@ -229,16 +394,25 @@ async def submit(
             def _run_direct_force():
                 cb = _progress_cb_factory(job_id)
                 try:
+                    _log(job_id, "Starting direct pipeline execution...")
                     out = run_pipeline(input_source, cfg, progress_cb=cb, job_id=job_id)
-                    JOBS[job_id]["stage"] = "done"
+                    JOBS[job_id]["stage"] = "completed"
+                    JOBS[job_id]["status"] = "completed"
                     JOBS[job_id]["result"] = str(out)
-                    JOBS[job_id]["detail"] = ""
+                    JOBS[job_id]["output_path"] = str(out)
+                    JOBS[job_id]["detail"] = "Translation completed successfully"
                     _log(job_id, "force_direct done")
                 except Exception as ex:
-                    JOBS[job_id]["stage"] = "error"
+                    JOBS[job_id]["stage"] = "failed"
+                    JOBS[job_id]["status"] = "failed"
+                    JOBS[job_id]["error"] = str(ex)
                     JOBS[job_id]["detail"] = f"DIRECT_FAIL: {str(ex)}"[:1200]
                     _log(job_id, f"force_direct error {ex}")
+                    import traceback
+                    traceback.print_exc()
             background_tasks.add_task(_run_direct_force)
+            # Schedule cleanup of temp files after processing
+            background_tasks.add_task(schedule_file_cleanup, str(cfg.temp_dir / f"web_{job_id}"), 1800)  # 30 minutes
             return {"job_id": job_id, "mode": "direct"}
         # Try enqueue on Redis; fallback to direct execution if fails
         try:
@@ -307,9 +481,14 @@ async def submit(
                     JOBS[job_id]["detail"] = f"DIRECT_FAIL: {str(ex)}"[:1200]
                     _log(job_id, f"direct error {ex}")
             background_tasks.add_task(_run_direct)
+            # Schedule cleanup of temp files after processing
+            background_tasks.add_task(schedule_file_cleanup, str(cfg.temp_dir / f"web_{job_id}"), 1800)  # 30 minutes
         return {"job_id": job_id, "mode": "queue"}
     except Exception as e:
+        print(f"DEBUG: Exception in submit: {e}")
+        print(f"DEBUG: Exception type: {type(e)}")
         tb = traceback.format_exc(limit=5)
+        print(f"DEBUG: Traceback: {tb}")
         return JSONResponse({"error": str(e), "trace": tb}, status_code=500)
 
 
@@ -318,7 +497,21 @@ async def status(job_id: str):
     job = JOBS.get(job_id)
     if not job:
         return JSONResponse({"error": "not found"}, status_code=404)
-    return job
+    
+    # Ensure consistent status format
+    result = {
+        "job_id": job_id,
+        "status": job.get("status", job.get("stage", "unknown")),
+        "stage": job.get("stage", "unknown"),
+        "progress": job.get("progress", 0),
+        "detail": job.get("detail", ""),
+        "error": job.get("error", ""),
+        "result": job.get("result", ""),
+        "output_path": job.get("output_path", ""),
+        "logs": job.get("logs", [])[-10:]  # Last 10 log entries
+    }
+    
+    return result
 
 
 @app.get("/logs/{job_id}")
@@ -341,7 +534,12 @@ async def download(job_id: str):
     path = Path(job["result"])  # type: ignore[index]
     if not path.exists():
         return JSONResponse({"error": "file missing"}, status_code=404)
-    return FileResponse(str(path), filename=path.name)
+    media_type = None
+    if path.suffix.lower() in (".mp4", ".m4v"):
+        media_type = "video/mp4"
+    elif path.suffix.lower() in (".wav", ".mp3"):
+        media_type = "audio/wav" if path.suffix.lower() == ".wav" else "audio/mpeg"
+    return FileResponse(str(path), filename=path.name, media_type=media_type)
 
 
 @app.get("/artifacts/{job_id}")
@@ -523,6 +721,51 @@ async def selftest_pipeline():
 async def debug_jobs():
     return [{"job_id": jid, "stage": d.get("stage"), "detail": d.get("detail"), "logs_len": len(d.get("logs", []))} for jid, d in JOBS.items()]
 
+@app.get("/debug/performance")
+async def debug_performance():
+    """Get TTS performance statistics and system info"""
+    try:
+        # Get TTS rate limiter stats
+        from ..tts.cooperative_rate_limiter import get_rate_limiter
+        from ..tts.tts_cache import get_tts_cache
+        rate_limiter = get_rate_limiter()
+        tts_stats = rate_limiter.get_performance_stats()
+        
+        # Get TTS cache stats
+        tts_cache = get_tts_cache()
+        cache_stats = tts_cache.get_cache_stats()
+        
+        # Get system stats
+        system_stats = {
+            "cpu_percent": psutil.cpu_percent(interval=1),
+            "memory_percent": psutil.virtual_memory().percent,
+            "disk_usage": psutil.disk_usage('.').percent,
+            "active_jobs": len([j for j in JOBS.values() if j.get("stage") not in ["done", "error"]])
+        }
+        
+        # Get temp directory stats
+        temp_stats = {}
+        temp_dir = Path(".temp")
+        if temp_dir.exists():
+            total_size = sum(f.stat().st_size for f in temp_dir.rglob("*") if f.is_file())
+            file_count = len(list(temp_dir.rglob("*")))
+            temp_stats = {
+                "temp_files": file_count,
+                "temp_size_mb": total_size / (1024 * 1024),
+                "temp_directories": len(list(temp_dir.glob("*")))
+            }
+        
+        return {
+            "tts_performance": tts_stats,
+            "tts_cache": cache_stats,
+            "system_performance": system_stats,
+            "temp_directory": temp_stats,
+            "timestamp": datetime.utcnow().isoformat()
+        }
+        
+    except Exception as e:
+        return {"error": str(e), "timestamp": datetime.utcnow().isoformat()}
+
 
 @app.get("/debug/job/{job_id}")
 async def debug_job(job_id: str):
@@ -530,6 +773,126 @@ async def debug_job(job_id: str):
     if not job:
         return JSONResponse({"error": "not found"}, status_code=404)
     return job
+
+@app.post("/cancel/{job_id}")
+async def cancel_job(job_id: str):
+    """Cancel a running translation job"""
+    try:
+        job = JOBS.get(job_id)
+        if not job:
+            return JSONResponse({"error": "Job not found", "success": False}, status_code=404)
+        
+        current_stage = job.get("stage", "")
+        
+        # Check if job can be cancelled
+        if current_stage in ["done", "error"]:
+            return JSONResponse({"error": f"Job already {current_stage}", "success": False}, status_code=400)
+        
+        # Mark job as cancelled
+        JOBS[job_id]["stage"] = "cancelled"
+        JOBS[job_id]["detail"] = "Job cancelled by user"
+        JOBS[job_id]["cancelled_at"] = datetime.utcnow().isoformat()
+        
+        # Try to cleanup temp files
+        try:
+            temp_dir = Path(".temp") / f"web_{job_id}"
+            if temp_dir.exists():
+                schedule_file_cleanup(str(temp_dir), 10)  # Cleanup in 10 seconds
+        except Exception as cleanup_error:
+            print(f"Warning: Cleanup error for job {job_id}: {cleanup_error}")
+        
+        print(f"🚫 Job {job_id} cancelled by user (was in stage: {current_stage})")
+        
+        return {
+            "success": True, 
+            "message": f"Job cancelled successfully (was in stage: {current_stage})",
+            "job_id": job_id,
+            "previous_stage": current_stage
+        }
+        
+    except Exception as e:
+        return JSONResponse({"error": str(e), "success": False}, status_code=500)
+
+@app.get("/voices/{language}")
+async def get_voices(language: str):
+    """Get available voices for a specific language"""
+    try:
+        # Voice mappings for different languages
+        voice_options = {
+            "lo": {  # Lao
+                "male": [
+                    {"id": "lo-LA-ChanthavongNeural", "name": "Chanthavong (ຊາຍ)", "gender": "male", "description": "เสียงลาวชาย - เป็นทางการ"},
+                ],
+                "female": [
+                    {"id": "lo-LA-KeomanyNeural", "name": "Keomany (ຍິງ)", "gender": "female", "description": "เสียงลาวหญิง - นุ่มนวล"},
+                ]
+            },
+            "th": {  # Thai
+                "male": [
+                    {"id": "th-TH-NiwatNeural", "name": "นิวัต (ชาย)", "gender": "male", "description": "เสียงไทยชาย - เป็นทางการ"},
+                ],
+                "female": [
+                    {"id": "th-TH-PremwadeeNeural", "name": "เปรมวดี (หญิง)", "gender": "female", "description": "เสียงไทยหญิง - นุ่มนวล"},
+                    {"id": "th-TH-AcharaNeural", "name": "อัจฉรา (หญิง)", "gender": "female", "description": "เสียงไทยหญิง - สดใส"},
+                ]
+            },
+            "en": {  # English
+                "male": [
+                    {"id": "en-US-ChristopherNeural", "name": "Christopher (Male)", "gender": "male", "description": "American English - Professional"},
+                    {"id": "en-US-EricNeural", "name": "Eric (Male)", "gender": "male", "description": "American English - Friendly"},
+                ],
+                "female": [
+                    {"id": "en-US-JennyNeural", "name": "Jenny (Female)", "gender": "female", "description": "American English - Clear"},
+                    {"id": "en-US-AriaNeural", "name": "Aria (Female)", "gender": "female", "description": "American English - Natural"},
+                ]
+            },
+            "zh": {  # Chinese
+                "male": [
+                    {"id": "zh-CN-YunxiNeural", "name": "云希 (男)", "gender": "male", "description": "中文男声 - 标准普通话"},
+                ],
+                "female": [
+                    {"id": "zh-CN-XiaoxiaoNeural", "name": "晓晓 (女)", "gender": "female", "description": "中文女声 - 甜美"},
+                    {"id": "zh-CN-XiaohanNeural", "name": "晓涵 (女)", "gender": "female", "description": "中文女声 - 专业"},
+                ]
+            }
+        }
+        
+        # Get voices for the requested language
+        lang_voices = voice_options.get(language.lower(), {})
+        
+        if not lang_voices:
+            return JSONResponse({"error": f"No voices available for language: {language}"}, status_code=404)
+        
+        return {
+            "language": language,
+            "voices": lang_voices,
+            "total_voices": sum(len(voices) for voices in lang_voices.values())
+        }
+        
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=500)
+
+@app.get("/voices")
+async def get_all_voices():
+    """Get all available voices"""
+    try:
+        all_languages = ["lo", "th", "en", "zh", "ja", "ko"]
+        all_voices = {}
+        
+        for lang in all_languages:
+            response = await get_voices(lang)
+            if hasattr(response, 'body'):
+                # Handle JSONResponse
+                continue
+            all_voices[lang] = response.get("voices", {})
+        
+        return {
+            "languages": all_voices,
+            "supported_languages": all_languages
+        }
+        
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=500)
 
 
 @app.post("/analyze-input")
@@ -803,4 +1166,4 @@ async def cleanup_status():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=8001)

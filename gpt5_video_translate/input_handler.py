@@ -342,13 +342,29 @@ class EnhancedInputHandler:
             output_path = self.work_dir / f"url_{url_hash}.{target_format}"
             
             # Download file
-            response = requests.get(url, stream=True)
+            response = requests.get(url, stream=True, timeout=60)
             response.raise_for_status()
             
             with open(output_path, 'wb') as f:
                 for chunk in response.iter_content(chunk_size=8192):
                     f.write(chunk)
             
+            # Validate container with ffprobe; if invalid MP4, try remux/convert
+            from .utils.ffmpeg import probe, remux_mp4_faststart, transcode_to_mp4
+            try:
+                _ = probe(str(output_path))
+            except Exception:
+                # Attempt fast remux
+                try:
+                    fixed = output_path.with_suffix('.fixed.mp4')
+                    remux_mp4_faststart(str(output_path), str(fixed))
+                    output_path = fixed
+                except Exception:
+                    # Fallback: transcode to safe MP4
+                    fixed2 = output_path.with_suffix('.safe.mp4')
+                    transcode_to_mp4(str(output_path), str(fixed2))
+                    output_path = fixed2
+
             # Get file info
             file_size = output_path.stat().st_size
             format_info = self._get_format_info(output_path)
@@ -407,13 +423,25 @@ class EnhancedInputHandler:
 
     def _is_audio_video(self, file_path: Path) -> bool:
         """Check if file is audio or video"""
+        print(f"DEBUG: Checking if file is audio/video: {file_path}")
         mime_type, _ = mimetypes.guess_type(str(file_path))
+        print(f"DEBUG: MIME type: {mime_type}")
+        
         if mime_type:
-            return mime_type.startswith(('audio/', 'video/'))
+            is_av = mime_type.startswith(('audio/', 'video/'))
+            print(f"DEBUG: MIME type check result: {is_av}")
+            if is_av:
+                return True
         
         # Check extension
         ext = file_path.suffix.lower()
-        return ext in self.supported_formats['audio'] + self.supported_formats['video']
+        print(f"DEBUG: File extension: {ext}")
+        print(f"DEBUG: Supported audio formats: {self.supported_formats['audio']}")
+        print(f"DEBUG: Supported video formats: {self.supported_formats['video']}")
+        
+        is_supported = ext in self.supported_formats['audio'] + self.supported_formats['video']
+        print(f"DEBUG: Extension check result: {is_supported}")
+        return is_supported
 
     async def _analyze_audio_quality(self, file_path: Path) -> AudioQuality:
         """Analyze audio quality"""
@@ -446,34 +474,52 @@ class EnhancedInputHandler:
 
     def validate_file(self, file_path: Path) -> Tuple[bool, List[str]]:
         """Validate file for processing"""
+        print(f"DEBUG: Validating file: {file_path}")
         errors = []
         
         # Check if file exists
         if not file_path.exists():
+            print(f"DEBUG: File does not exist: {file_path}")
             errors.append("File does not exist")
             return False, errors
+        
+        print(f"DEBUG: File exists, checking size...")
         
         # Check file size
         try:
             file_size = file_path.stat().st_size
+            print(f"DEBUG: File size: {file_size} bytes, max: {self.max_file_size}")
             if file_size == 0:
+                print(f"DEBUG: File is empty")
                 errors.append("File is empty")
             elif file_size > self.max_file_size:
+                print(f"DEBUG: File too large")
                 errors.append(f"File too large: {file_size} bytes (max: {self.max_file_size})")
-        except OSError:
+        except OSError as e:
+            print(f"DEBUG: OSError checking file size: {e}")
             errors.append("Cannot access file")
         
+        print(f"DEBUG: Checking file format...")
+        
         # Check file format
-        if not self._is_audio_video(file_path):
+        is_av = self._is_audio_video(file_path)
+        print(f"DEBUG: Is audio/video: {is_av}")
+        if not is_av:
+            print(f"DEBUG: File format not supported")
             errors.append("File is not a supported audio/video format")
+        
+        print(f"DEBUG: Checking file permissions...")
         
         # Check file permissions
         try:
             if not os.access(file_path, os.R_OK):
+                print(f"DEBUG: File not readable")
                 errors.append("File is not readable")
-        except OSError:
+        except OSError as e:
+            print(f"DEBUG: OSError checking permissions: {e}")
             errors.append("Cannot check file permissions")
         
+        print(f"DEBUG: Validation complete. Errors: {errors}")
         return len(errors) == 0, errors
 
     def get_supported_formats(self) -> Dict[str, List[str]]:
