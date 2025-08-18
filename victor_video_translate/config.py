@@ -35,6 +35,15 @@ class Config:
     # Processing Mode Selection
     processing_mode: str = "enhanced_offline"  # enhanced_offline|online|legacy_offline
     
+    # Output Mode Selection - NEW: Storytelling Mode
+    output_mode: str = "transcript"  # transcript|storytelling
+    storytelling_style: str = "dramatic"  # dramatic|casual|documentary|adventure|romance|comedy
+    storytelling_perspective: str = "third_person"  # first_person|third_person|narrator
+    storytelling_length: str = "medium"  # short|medium|long|detailed
+    storytelling_combine_segments: bool = True  # Combine multiple segments into narrative paragraphs
+    storytelling_add_emotions: bool = True  # Add emotional context and descriptions
+    storytelling_context_awareness: bool = True  # Use context from previous segments
+    
     # ASR Configuration
     use_thonburian_whisper: bool = False  # Use Thonburian Whisper model for Thai ASR
 
@@ -305,6 +314,15 @@ class Config:
             enable_smart_chunking=os.getenv("ENABLE_SMART_CHUNKING", "true").lower() in ("1", "true", "yes"),
             enable_progressive_processing=os.getenv("ENABLE_PROGRESSIVE_PROCESSING", "true").lower() in ("1", "true", "yes"),
             enable_quality_optimization=os.getenv("ENABLE_QUALITY_OPTIMIZATION", "true").lower() in ("1", "true", "yes"),
+            
+            # Storytelling Mode Configuration
+            output_mode=os.getenv("OUTPUT_MODE", "transcript"),
+            storytelling_style=os.getenv("STORYTELLING_STYLE", "dramatic"),
+            storytelling_perspective=os.getenv("STORYTELLING_PERSPECTIVE", "third_person"),
+            storytelling_length=os.getenv("STORYTELLING_LENGTH", "medium"),
+            storytelling_combine_segments=os.getenv("STORYTELLING_COMBINE_SEGMENTS", "true").lower() in ("1", "true", "yes"),
+            storytelling_add_emotions=os.getenv("STORYTELLING_ADD_EMOTIONS", "true").lower() in ("1", "true", "yes"),
+            storytelling_context_awareness=os.getenv("STORYTELLING_CONTEXT_AWARENESS", "true").lower() in ("1", "true", "yes"),
         )
         cfg.output_dir.mkdir(parents=True, exist_ok=True)
         cfg.temp_dir.mkdir(parents=True, exist_ok=True)

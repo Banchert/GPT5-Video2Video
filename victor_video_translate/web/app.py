@@ -49,7 +49,7 @@ app.add_middleware(
         "*",                                  # Fallback for other origins
     ],
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
     expose_headers=["*"]  # Expose all headers for better compatibility
 )

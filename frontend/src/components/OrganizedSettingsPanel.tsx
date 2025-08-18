@@ -143,6 +143,124 @@ export const OrganizedSettingsPanel: React.FC<OrganizedSettingsPanelProps> = ({
               </select>
             </div>
 
+            {/* NEW: Output Mode Selection */}
+            <div className="setting-group">
+              <label className="setting-label">📚 Output Mode</label>
+              <select 
+                value={settings.output_mode || 'transcript'}
+                onChange={(e) => onSettingsChange({ output_mode: e.target.value })}
+                className="setting-select"
+              >
+                <option value="transcript">📝 Transcript Mode (แปลตรงตามต้นฉบับ)</option>
+                <option value="storytelling">📖 Storytelling Mode (เล่าเรื่องใหม่)</option>
+              </select>
+              <p className="setting-description">
+                {settings.output_mode === 'storytelling' 
+                  ? '📖 เปลี่ยนเป็นการเล่าเรื่องที่น่าติดตาม เหมาะสำหรับสร้าง narrative ใหม่'
+                  : '📝 แปลตรงตามเนื้อหาต้นฉบับ เหมาะสำหรับการแปลซับไตเติล'
+                }
+              </p>
+            </div>
+
+            {/* Storytelling Configuration - only show when storytelling mode is selected */}
+            {settings.output_mode === 'storytelling' && (
+              <div className="setting-group storytelling-config">
+                <div className="storytelling-section">
+                  <h4 className="storytelling-title">📖 Storytelling Configuration</h4>
+                  
+                  <div className="storytelling-options">
+                    <div className="setting-row">
+                      <label className="setting-label">🎭 Style</label>
+                      <select 
+                        value={settings.storytelling_style || 'dramatic'}
+                        onChange={(e) => onSettingsChange({ storytelling_style: e.target.value })}
+                        className="setting-select-small"
+                      >
+                        <option value="dramatic">🎭 Dramatic (ดราม่า)</option>
+                        <option value="casual">😊 Casual (สบายๆ)</option>
+                        <option value="documentary">📺 Documentary (สารคดี)</option>
+                        <option value="adventure">⚔️ Adventure (ผจญภัย)</option>
+                        <option value="romance">💕 Romance (โรแมนติก)</option>
+                        <option value="comedy">😄 Comedy (ตลก)</option>
+                      </select>
+                    </div>
+
+                    <div className="setting-row">
+                      <label className="setting-label">👁️ Perspective</label>
+                      <select 
+                        value={settings.storytelling_perspective || 'third_person'}
+                        onChange={(e) => onSettingsChange({ storytelling_perspective: e.target.value })}
+                        className="setting-select-small"
+                      >
+                        <option value="third_person">👥 Third Person (บุรุษที่ 3)</option>
+                        <option value="first_person">👤 First Person (บุรุษที่ 1)</option>
+                        <option value="narrator">📣 Narrator (ผู้บรรยาย)</option>
+                      </select>
+                    </div>
+
+                    <div className="setting-row">
+                      <label className="setting-label">📏 Length</label>
+                      <select 
+                        value={settings.storytelling_length || 'medium'}
+                        onChange={(e) => onSettingsChange({ storytelling_length: e.target.value })}
+                        className="setting-select-small"
+                      >
+                        <option value="short">📝 Short (สั้น)</option>
+                        <option value="medium">📄 Medium (ปานกลาง)</option>
+                        <option value="long">📋 Long (ยาว)</option>
+                        <option value="detailed">📜 Detailed (รายละเอียดมาก)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="storytelling-checkboxes">
+                    <label className="setting-checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={settings.storytelling_combine_segments === 'true'}
+                        onChange={(e) => onSettingsChange({ storytelling_combine_segments: String(e.target.checked) })}
+                        className="setting-checkbox"
+                      />
+                      🔗 Combine segments into paragraphs
+                    </label>
+                    
+                    <label className="setting-checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={settings.storytelling_add_emotions === 'true'}
+                        onChange={(e) => onSettingsChange({ storytelling_add_emotions: String(e.target.checked) })}
+                        className="setting-checkbox"
+                      />
+                      💭 Add emotional context
+                    </label>
+                    
+                    <label className="setting-checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={settings.storytelling_context_awareness === 'true'}
+                        onChange={(e) => onSettingsChange({ storytelling_context_awareness: String(e.target.checked) })}
+                        className="setting-checkbox"
+                      />
+                      🧠 Use context awareness
+                    </label>
+                  </div>
+
+                  {/* Example Preview */}
+                  <div className="storytelling-example">
+                    <h5 className="example-title">📖 Example Output:</h5>
+                    <p className="example-text">
+                      {settings.storytelling_style === 'dramatic' && "ทันใดนั้น พระเอกก็ตัดสินใจออกเดินทาง แม้นางเอกจะร้องไห้ขอไม่ให้ไป เขาสัญญาว่าจะกลับมาอีกครั้ง..."}
+                      {settings.storytelling_style === 'casual' && "แล้วก็ เขาตัดสินใจไปจริงๆ นางเอกเศร้ามาก แต่เขาบอกว่าจะกลับมาเร็วๆ นี้แหละ..."}
+                      {settings.storytelling_style === 'documentary' && "จากหลักฐานแสดงให้เห็นว่า ตัวละครหลักได้ตัดสินใจเดินทางออกจากสถานที่แห่งนี้ โดยมีการสัญญาว่าจะกลับมา..."}
+                      {settings.storytelling_style === 'adventure' && "การผจญภัยใหม่เริ่มต้นขึ้น! เขาวิ่งออกจากบ้าน ทิ้งความเศร้าไว้เบื้องหลัง พุ่งตัวสู่อนาคตที่ไม่รู้จะนำพาไปสู่ที่ใด..."}
+                      {settings.storytelling_style === 'romance' && "หัวใจเต้นแรง... เขาต้องจากไป แม้ความรักจะผูกมัดใจเอาไว้ คำสัญญาแห่งการกลับมาเป็นเพียงแสงไฟสุดท้ายในความมืด..."}
+                      {settings.storytelling_style === 'comedy' && "เรื่องวุ่นวายเริ่มต้น! เขาเก็บกระเป๋าแบบรีบๆ ขณะที่นางเอกร้องไห้เสียงดัง สถานการณ์ตลกๆ ทำให้ทุกคนไม่รู้จะทำยังไง..."}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="setting-group">
               <label className="setting-label">Translation System</label>
               <select 

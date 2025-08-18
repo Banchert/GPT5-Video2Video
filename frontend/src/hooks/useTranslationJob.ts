@@ -79,15 +79,18 @@ export function useTranslationJob() {
 
   const cancelJob = useCallback(async (jobId: string) => {
     try {
+      console.log('🛑 Attempting to cancel job:', jobId);
       const res = await fetch(`${backendBase}/cancel/${jobId}`, { method: 'POST' })
       if (!res.ok) {
         const errorText = await res.text()
+        console.error('❌ Cancel job failed:', errorText);
         throw new Error(`Failed to cancel job: ${errorText}`)
       }
       const result = await res.json()
+      console.log('✅ Job cancelled successfully:', result);
       return result
     } catch (error) {
-      console.error('Error cancelling job:', error)
+      console.error('❌ Error cancelling job:', error)
       throw error
     }
   }, [backendBase])

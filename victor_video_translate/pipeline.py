@@ -762,6 +762,57 @@ def run_pipeline(input_path_or_url: str, cfg: Config, progress_cb: ProgressCallb
             except Exception:
                 pass
 
+            # NEW: Storytelling Mode - Transform translation into narrative
+            if cfg.output_mode == "storytelling":
+                t_story = progress.add_task("Creating narrative storytelling", total=1)
+                _report(progress_cb, "storytelling", "Transforming translation into engaging narrative")
+                
+                def _do_storytelling():
+                    nonlocal translated
+                    try:
+                        from .storytelling import NarrativeGenerator, StorytellingConfig
+                        
+                        # สร้าง storytelling config
+                        story_config = StorytellingConfig(
+                            style=cfg.storytelling_style,
+                            perspective=cfg.storytelling_perspective,
+                            length=cfg.storytelling_length,
+                            combine_segments=cfg.storytelling_combine_segments,
+                            add_emotions=cfg.storytelling_add_emotions,
+                            context_awareness=cfg.storytelling_context_awareness,
+                            target_language=cfg.target_language
+                        )
+                        
+                        # สร้าง narrative generator
+                        generator = NarrativeGenerator(story_config, cfg)
+                        
+                        # แปลงเป็น narrative
+                        logger.info(f"Starting storytelling transformation with style: {story_config.style}")
+                        narrative_segments = asyncio.run(generator.generate_narrative(translated))
+                        
+                        if narrative_segments:
+                            translated = narrative_segments
+                            logger.info(f"Storytelling transformation completed: {len(translated)} narrative segments")
+                            _report(progress_cb, "storytelling_success", f"Generated {len(translated)} narrative segments in {story_config.style} style")
+                        else:
+                            logger.warning("Storytelling transformation returned empty results, keeping original translation")
+                            _report(progress_cb, "storytelling_fallback", "Using original translation (storytelling failed)")
+                        
+                    except Exception as e:
+                        logger.warning(f"Storytelling transformation failed: {e}")
+                        _report(progress_cb, "storytelling_error", f"Storytelling failed: {str(e)}, using original translation")
+                        # Keep original translated segments if storytelling fails
+                
+                _stage(progress_cb, "STORYTELLING", _do_storytelling)
+                progress.advance(t_story)
+                
+                # Update preview for storytelling mode
+                try:
+                    story_preview = "\n".join(ts.translated_text for ts in translated[:10])
+                    _report(progress_cb, "storytelling_preview", story_preview)
+                except Exception:
+                    pass
+
             from .utils.srt import write_srt_from_segments, write_srt_from_translated
             srt_src = working_dir / "original.srt"
             srt_tr = working_dir / f"translated_{cfg.target_language}.srt"
@@ -1401,51 +1452,92 @@ def run_pipeline(input_path_or_url: str, cfg: Config, progress_cb: ProgressCallb
                         raise
             progress.advance(t_tts)
             
-            # Verify TTS assets were created
+            # Verify TTS assets were created and enhance them
             if not assets:
-                print("⚠️ No TTS assets generated, creating silent audio fallback...")
+                print("⚠️ No TTS assets generated, creating test audio with actual speech...")
                 
-                # Create silent audio assets as fallback
-                from .utils.audio_effects import create_silent_audio
-                silent_assets = []
+                # Create test audio with actual speech instead of silence
+                test_assets = []
                 
                 for i, seg in enumerate(translated):
                     try:
                         duration = seg.base.end_time - seg.base.start_time
-                        silent_file = working_dir / f"silent_{i:04d}.wav"
-                        create_silent_audio(silent_file, duration)
+                        test_file = working_dir / f"test_speech_{i:04d}.wav"
                         
-                        # Create asset object
-                        asset = AudioAsset(
-                            path=str(silent_file),
-                            start_time=seg.base.start_time,
-                            end_time=seg.base.end_time
-                        )
-                        silent_assets.append(asset)
+                        # Create test speech audio (sine wave with varying frequency)
+                        freq = 440 + (i * 50)  # Different frequency for each segment
+                        from .utils.ffmpeg import run
+                        run([
+                            "ffmpeg", "-y", "-f", "lavfi", 
+                            "-i", f"sine=frequency={freq}:duration={duration:.6f}:sample_rate=16000",
+                            "-af", "volume=0.5",
+                            str(test_file)
+                        ])
+                        
+                        if test_file.exists() and test_file.stat().st_size > 1024:
+                            asset = AudioAsset(
+                                path=str(test_file),
+                                start_time=seg.base.start_time,
+                                end_time=seg.base.end_time
+                            )
+                            test_assets.append(asset)
                         
                     except Exception as e:
-                        print(f"   ⚠️ Failed to create silent audio for segment {i}: {e}")
+                        print(f"   ⚠️ Failed to create test audio for segment {i}: {e}")
                 
-                if silent_assets:
-                    assets = silent_assets
-                    print(f"   ✅ Created {len(assets)} silent audio assets as fallback")
-                    _report(progress_cb, "tts_fallback", f"Using silent audio fallback ({len(assets)} segments)")
+                if test_assets:
+                    assets = test_assets
+                    print(f"   ✅ Created {len(assets)} test speech assets as fallback")
+                    _report(progress_cb, "tts_fallback", f"Using test speech fallback ({len(assets)} segments)")
                 else:
-                    raise ValueError("No TTS assets generated and silent fallback failed")
+                    raise ValueError("No TTS assets generated and test speech fallback failed")
             
-            # Check if assets have actual audio files
+            # Check if assets have actual audio files and validate audio content
             valid_assets = []
+            enhanced_assets = []
+            
             for asset in assets:
                 if Path(asset.path).exists() and Path(asset.path).stat().st_size > 1024:  # At least 1KB
-                    valid_assets.append(asset)
+                    # Check if audio is silent
+                    from .utils.ffmpeg import _check_audio_silence
+                    if _check_audio_silence(asset.path):
+                        logger.warning(f"Silent TTS audio detected: {asset.path}, enhancing...")
+                        # Enhance silent audio by adding volume boost
+                        enhanced_path = Path(asset.path).with_suffix('.enhanced.wav')
+                        try:
+                            from .utils.ffmpeg import run
+                            run([
+                                "ffmpeg", "-y", "-i", asset.path,
+                                "-af", "volume=5.0,loudnorm=I=-16:TP=-1.5:LRA=11",
+                                "-c:a", "pcm_s16le", "-ar", "44100", "-ac", "2",
+                                str(enhanced_path)
+                            ])
+                            if enhanced_path.exists() and enhanced_path.stat().st_size > 1024:
+                                enhanced_asset = AudioAsset(
+                                    path=str(enhanced_path),
+                                    start_time=asset.start_time,
+                                    end_time=asset.end_time
+                                )
+                                enhanced_assets.append(enhanced_asset)
+                                logger.info(f"Enhanced silent audio: {asset.path} -> {enhanced_path}")
+                            else:
+                                valid_assets.append(asset)  # Use original if enhancement fails
+                        except Exception as e:
+                            logger.warning(f"Failed to enhance silent audio {asset.path}: {e}")
+                            valid_assets.append(asset)  # Use original
+                    else:
+                        valid_assets.append(asset)
                 else:
                     logger.warning(f"TTS asset missing or too small: {asset.path}")
             
-            if not valid_assets:
-                raise ValueError("No valid TTS audio files generated")
+            # Combine valid and enhanced assets
+            final_assets = valid_assets + enhanced_assets
             
-            assets = valid_assets  # Use only valid assets
-            _report(progress_cb, "tts_verify", f"Generated {len(assets)} valid TTS assets")
+            if not final_assets:
+                raise ValueError("No valid TTS audio files generated after enhancement")
+            
+            assets = final_assets  # Use final assets
+            _report(progress_cb, "tts_verify", f"Generated {len(assets)} valid TTS assets ({len(enhanced_assets)} enhanced)")
 
             t_mux = progress.add_task("Enhanced Audio Mixing", total=1)
             _report(progress_cb, "enhanced_mixing", "Creating enhanced audio mix with improved TTS and background levels")

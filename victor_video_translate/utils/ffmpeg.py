@@ -67,11 +67,18 @@ def replace_audio(input_video: str, input_audio: str, output_video: str) -> None
         video_info = media_info(input_video)
         audio_info = media_info(input_audio)
         
-        video_duration = video_info.get('duration', 0)
-        audio_duration = audio_info.get('duration', 0)
+        video_duration = video_info[0] if isinstance(video_info, tuple) else video_info.get('duration', 0)
+        audio_duration = audio_info[0] if isinstance(audio_info, tuple) else audio_info.get('duration', 0)
         
         print(f"🎬 Video duration: {video_duration:.2f}s, Audio duration: {audio_duration:.2f}s")
         logger.info(f"🎬 REPLACE_AUDIO: Video={video_duration:.2f}s, Audio={audio_duration:.2f}s")
+        
+        # ตรวจสอบเสียงว่าเป็นเสียงเงียบหรือไม่
+        if audio_duration > 0:
+            is_silent = _check_audio_silence(input_audio)
+            if is_silent:
+                logger.warning(f"⚠️ SILENT_AUDIO_DETECTED: {input_audio}")
+                print(f"⚠️ Warning: Audio appears to be silent, will boost volume")
         
         # Strategy 1: If audio is shorter than video, create padded audio first
         if audio_duration < video_duration and audio_duration > 0 and video_duration > 0:
@@ -94,13 +101,14 @@ def replace_audio(input_video: str, input_audio: str, output_video: str) -> None
             print(f"🔄 Running: {' '.join(pad_cmd)}")
             run(pad_cmd)
             
-            # Step 2: Replace video audio with padded audio
+            # Step 2: Replace video audio with padded audio + volume boost
             cmd = [
                 "ffmpeg", "-y",
                 "-i", input_video,
                 "-i", temp_audio,
                 "-c:v", "copy",
-                "-c:a", "aac",
+                "-af", "volume=2.0,loudnorm=I=-16:TP=-1.5:LRA=11",
+                "-c:a", "aac", "-b:a", "192k",
                 "-map", "0:v:0",
                 "-map", "1:a:0",
                 "-t", str(video_duration),
@@ -117,14 +125,15 @@ def replace_audio(input_video: str, input_audio: str, output_video: str) -> None
                 pass
                 
         else:
-            # Strategy 2: Audio is same length or longer - just replace
-            print(f"🔄 Audio length OK, direct replacement")
+            # Strategy 2: Audio is same length or longer - replace with enhancement
+            print(f"🔄 Audio length OK, direct replacement with enhancement")
             cmd = [
                 "ffmpeg", "-y",
                 "-i", input_video,
                 "-i", input_audio,
                 "-c:v", "copy",
-                "-c:a", "aac",
+                "-af", "volume=2.0,loudnorm=I=-16:TP=-1.5:LRA=11",
+                "-c:a", "aac", "-b:a", "192k",
                 "-map", "0:v:0",
                 "-map", "1:a:0",
                 output_video
@@ -137,10 +146,13 @@ def replace_audio(input_video: str, input_audio: str, output_video: str) -> None
         print(f"⚠️ Could not analyze media info, using fallback: {e}")
         logger.warning(f"⚠️ REPLACE_AUDIO_FALLBACK: {e}")
         
-        # Fallback: Simple replacement without duration checks
+        # Fallback: Enhanced replacement without duration checks
         cmd = [
             "ffmpeg", "-y", "-i", input_video, "-i", input_audio,
-            "-c:v", "copy", "-c:a", "aac", "-map", "0:v:0", "-map", "1:a:0", 
+            "-c:v", "copy", 
+            "-af", "volume=2.0,loudnorm=I=-16:TP=-1.5:LRA=11",
+            "-c:a", "aac", "-b:a", "192k",
+            "-map", "0:v:0", "-map", "1:a:0", 
             output_video,
         ]
         
@@ -251,6 +263,31 @@ def mix_wavs(main_wav: str, bg_wav: str, output_wav: str, bg_gain_db: float = -1
         "ffmpeg", "-y", "-i", main_wav, "-i", bg_wav, "-filter_complex", filter_complex, output_wav
     ]
     run(cmd)
+
+
+def _check_audio_silence(audio_path: str) -> bool:
+    """ตรวจสอบว่าไฟล์เสียงเป็นเสียงเงียบหรือไม่"""
+    try:
+        cmd = [
+            'ffmpeg', '-i', audio_path, '-af', 'volumedetect',
+            '-f', 'null', '-'
+        ]
+        
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        output = result.stderr
+        
+        # หาระดับเสียงสูงสุด
+        for line in output.split('\n'):
+            if 'max_volume:' in line:
+                try:
+                    max_volume = float(line.split('max_volume:')[1].split('dB')[0].strip())
+                    # ถ้าระดับเสียงสูงสุดต่ำกว่า -40dB ถือว่าเงียบ
+                    return max_volume < -40.0
+                except:
+                    return False
+        return False
+    except:
+        return False
 
 
 def trim_video(input_video: str, output_video: str, start_time: float, end_time: float, fast_copy: bool = True) -> None:

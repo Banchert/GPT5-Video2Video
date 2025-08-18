@@ -130,6 +130,11 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
         setUrlProcessingStatus(errorMessage);
       } finally {
         setIsUrlProcessing(false);
+        
+        // Auto clear error status after 10 seconds
+        setTimeout(() => {
+          setUrlProcessingStatus('');
+        }, 10000);
       }
     };
 
@@ -222,23 +227,65 @@ export const FileUpload = forwardRef<HTMLInputElement, FileUploadProps>(
               <button
                 type="button"
                 onClick={() => handleUrlProcessing(videoUrl.trim())}
-                disabled={isProcessing || isUrlProcessing || !videoUrl.trim()}
+                disabled={isProcessing || isUrlProcessing}
                 className="url-processing-button"
+                style={{
+                  opacity: (isProcessing || isUrlProcessing) ? 0.6 : 1,
+                  cursor: (isProcessing || isUrlProcessing) ? 'not-allowed' : 'pointer'
+                }}
               >
-                {isUrlProcessing ? 'กำลังประมวลผล...' : '🎬 เริ่มแปลวิดีโอจาก URL'}
+                {isUrlProcessing ? '⏳ กำลังประมวลผล...' : '🎬 เริ่มแปลวิดีโอจาก URL'}
               </button>
+            )}
+            
+            {/* Debug Info - แสดงสถานะปัจจุบัน */}
+            {process.env.NODE_ENV === 'development' && (
+              <div style={{ 
+                fontSize: '0.7rem', 
+                color: '#6b7280', 
+                padding: '0.5rem', 
+                background: '#f3f4f6', 
+                borderRadius: '4px', 
+                marginTop: '0.5rem' 
+              }}>
+                Debug: isProcessing={String(isProcessing)}, isUrlProcessing={String(isUrlProcessing)}, videoUrl="{videoUrl}"
+              </div>
             )}
             
             {/* URL Processing Status */}
             {urlProcessingStatus && (
               <div className="url-processing-status">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  {isUrlProcessing ? (
-                    <div className="url-processing-spinner" />
-                  ) : (
-                    <span>📊</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    {isUrlProcessing ? (
+                      <div className="url-processing-spinner" />
+                    ) : (
+                      <span>📊</span>
+                    )}
+                    {urlProcessingStatus}
+                  </div>
+                  
+                  {/* Reset Button for errors */}
+                  {urlProcessingStatus.includes('❌') && !isUrlProcessing && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUrlProcessingStatus('');
+                        setIsUrlProcessing(false);
+                      }}
+                      style={{
+                        background: '#ef4444',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '4px',
+                        padding: '0.25rem 0.5rem',
+                        fontSize: '0.75rem',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      ลองใหม่
+                    </button>
                   )}
-                  {urlProcessingStatus}
                 </div>
               </div>
             )}

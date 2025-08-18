@@ -3,6 +3,15 @@ import React, { useState, useEffect } from 'react';
 export interface ModeConfig {
   processingMode: 'enhanced_offline' | 'online';
   
+  // NEW: Output Mode Selection
+  outputMode: 'transcript' | 'storytelling';
+  storytellingStyle: 'dramatic' | 'casual' | 'documentary' | 'adventure' | 'romance' | 'comedy';
+  storytellingPerspective: 'first_person' | 'third_person' | 'narrator';
+  storytellingLength: 'short' | 'medium' | 'long' | 'detailed';
+  storytellingCombineSegments: boolean;
+  storytellingAddEmotions: boolean;
+  storytellingContextAwareness: boolean;
+  
   // ASR Configuration
   asrModel: 'whisper-base' | 'whisper-medium' | 'thonburian' | 'whisper-medium-en';
   
@@ -63,8 +72,9 @@ const ModeSelector: React.FC<ModeSelectorProps> = ({ config, onConfigChange, ope
         <h2 className="text-2xl font-bold text-gray-800">🎛️ Mode Selection</h2>
       </div>
 
-      {/* Mode Toggle */}
+      {/* Processing Mode Toggle */}
       <div className="mb-6">
+        <h3 className="text-lg font-semibold text-gray-700 mb-3">🔧 Processing Mode</h3>
         <div className="flex bg-gray-100 p-1 rounded-lg">
           <button
             className={`flex-1 py-3 px-4 rounded-md font-semibold transition-all ${
@@ -88,6 +98,159 @@ const ModeSelector: React.FC<ModeSelectorProps> = ({ config, onConfigChange, ope
           </button>
         </div>
       </div>
+
+      {/* NEW: Output Mode Selection */}
+      <div className="mb-6">
+        <h3 className="text-lg font-semibold text-gray-700 mb-3">📚 Output Mode</h3>
+        <div className="flex bg-gray-100 p-1 rounded-lg">
+          <button
+            className={`flex-1 py-3 px-4 rounded-md font-semibold transition-all ${
+              config.outputMode === 'transcript'
+                ? 'bg-indigo-500 text-white shadow-md'
+                : 'text-gray-600 hover:text-gray-800'
+            }`}
+            onClick={() => updateConfig({ outputMode: 'transcript' })}
+          >
+            📝 Transcript Mode
+          </button>
+          <button
+            className={`flex-1 py-3 px-4 rounded-md font-semibold transition-all ${
+              config.outputMode === 'storytelling'
+                ? 'bg-purple-500 text-white shadow-md'
+                : 'text-gray-600 hover:text-gray-800'
+            }`}
+            onClick={() => updateConfig({ outputMode: 'storytelling' })}
+          >
+            📖 Storytelling Mode
+          </button>
+        </div>
+        
+        {/* Output Mode Description */}
+        <div className="mt-3 p-3 bg-gray-50 rounded-lg">
+          <p className="text-sm text-gray-600">
+            {config.outputMode === 'transcript' 
+              ? '📝 แปลตรงตามเนื้อหาต้นฉบับ เหมาะสำหรับการแปลซับไตเติล'
+              : '📖 เปลี่ยนเป็นการเล่าเรื่องที่น่าติดตาม เหมาะสำหรับสร้าง narrative ใหม่'
+            }
+          </p>
+        </div>
+      </div>
+
+      {/* Storytelling Configuration (only when storytelling mode is selected) */}
+      {config.outputMode === 'storytelling' && (
+        <div className="mb-6 p-4 bg-purple-50 rounded-lg border border-purple-200">
+          <h4 className="text-md font-semibold text-purple-800 mb-4">📖 Storytelling Configuration</h4>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Storytelling Style */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                🎭 Storytelling Style
+              </label>
+              <select
+                className="w-full p-3 border border-purple-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                value={config.storytellingStyle}
+                onChange={(e) => updateConfig({ storytellingStyle: e.target.value as any })}
+              >
+                <option value="dramatic">🎭 Dramatic (ดราม่า)</option>
+                <option value="casual">😊 Casual (สบายๆ)</option>
+                <option value="documentary">📺 Documentary (สารคดี)</option>
+                <option value="adventure">⚔️ Adventure (ผจญภัย)</option>
+                <option value="romance">💕 Romance (โรแมนติก)</option>
+                <option value="comedy">😄 Comedy (ตลก)</option>
+              </select>
+            </div>
+
+            {/* Perspective */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                👁️ Narrative Perspective
+              </label>
+              <select
+                className="w-full p-3 border border-purple-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                value={config.storytellingPerspective}
+                onChange={(e) => updateConfig({ storytellingPerspective: e.target.value as any })}
+              >
+                <option value="third_person">👥 Third Person (บุรุษที่ 3)</option>
+                <option value="first_person">👤 First Person (บุรุษที่ 1)</option>
+                <option value="narrator">📣 Narrator (ผู้บรรยาย)</option>
+              </select>
+            </div>
+
+            {/* Length */}
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                📏 Narrative Length
+              </label>
+              <select
+                className="w-full p-3 border border-purple-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                value={config.storytellingLength}
+                onChange={(e) => updateConfig({ storytellingLength: e.target.value as any })}
+              >
+                <option value="short">📝 Short (สั้น)</option>
+                <option value="medium">📄 Medium (ปานกลาง)</option>
+                <option value="long">📋 Long (ยาว)</option>
+                <option value="detailed">📜 Detailed (รายละเอียดมาก)</option>
+              </select>
+            </div>
+
+            {/* Options */}
+            <div className="space-y-3">
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  id="storytellingCombineSegments"
+                  className="mr-2 h-4 w-4 text-purple-600 focus:ring-purple-500 border-gray-300 rounded"
+                  checked={config.storytellingCombineSegments}
+                  onChange={(e) => updateConfig({ storytellingCombineSegments: e.target.checked })}
+                />
+                <label htmlFor="storytellingCombineSegments" className="text-sm text-gray-700">
+                  🔗 Combine segments into paragraphs
+                </label>
+              </div>
+              
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  id="storytellingAddEmotions"
+                  className="mr-2 h-4 w-4 text-purple-600 focus:ring-purple-500 border-gray-300 rounded"
+                  checked={config.storytellingAddEmotions}
+                  onChange={(e) => updateConfig({ storytellingAddEmotions: e.target.checked })}
+                />
+                <label htmlFor="storytellingAddEmotions" className="text-sm text-gray-700">
+                  💭 Add emotional context
+                </label>
+              </div>
+              
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  id="storytellingContextAwareness"
+                  className="mr-2 h-4 w-4 text-purple-600 focus:ring-purple-500 border-gray-300 rounded"
+                  checked={config.storytellingContextAwareness}
+                  onChange={(e) => updateConfig({ storytellingContextAwareness: e.target.checked })}
+                />
+                <label htmlFor="storytellingContextAwareness" className="text-sm text-gray-700">
+                  🧠 Use context awareness
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {/* Example Preview */}
+          <div className="mt-4 p-3 bg-white rounded-lg border border-purple-200">
+            <h5 className="text-sm font-semibold text-purple-700 mb-2">📖 Example Output:</h5>
+            <p className="text-sm text-gray-600 italic">
+              {config.storytellingStyle === 'dramatic' && "ทันใดนั้น พระเอกก็ตัดสินใจออกเดินทาง แม้นางเอกจะร้องไห้ขอไม่ให้ไป เขาสัญญาว่าจะกลับมาอีกครั้ง..."}
+              {config.storytellingStyle === 'casual' && "แล้วก็ เขาตัดสินใจไปจริงๆ นางเอกเศร้ามาก แต่เขาบอกว่าจะกลับมาเร็วๆ นี้แหละ..."}
+              {config.storytellingStyle === 'documentary' && "จากหลักฐานแสดงให้เห็นว่า ตัวละครหลักได้ตัดสินใจเดินทางออกจากสถานที่แห่งนี้ โดยมีการสัญญาว่าจะกลับมา..."}
+              {config.storytellingStyle === 'adventure' && "การผจญภัยใหม่เริ่มต้นขึ้น! เขาวิ่งออกจากบ้าน ทิ้งความเศร้าไว้เบื้องหลัง พุ่งตัวสู่อนาคตที่ไม่รู้จะนำพาไปสู่ที่ใด..."}
+              {config.storytellingStyle === 'romance' && "หัวใจเต้นแรง... เขาต้องจากไป แม้ความรักจะผูกมัดใจเอาไว้ คำสัญญาแห่งการกลับมาเป็นเพียงแสงไฟสุดท้ายในความมืด..."}
+              {config.storytellingStyle === 'comedy' && "เรื่องวุ่นวายเริ่มต้น! เขาเก็บกระเป๋าแบบรีบๆ ขณะที่นางเอกร้องไห้เสียงดัง สถานการณ์ตลกๆ ทำให้ทุกคนไม่รู้จะทำยังไง..."}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Tab Navigation */}
       <div className="flex mb-6 border-b">

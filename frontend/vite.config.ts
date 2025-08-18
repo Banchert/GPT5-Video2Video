@@ -1,118 +1,11 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { VitePWA } from 'vite-plugin-pwa'
 import { resolve } from 'path'
 
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
-    react(),
-    VitePWA({
-      registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg'],
-      manifest: {
-        name: 'GPT5 Video Translate - ระบบแปลวิดีโอระดับเทพ',
-        short_name: 'GPT5 Video Translate',
-        description: 'ระบบแปลวิดีโอและสร้างเสียงพากย์อัตโนมัติด้วย AI ใช้งานง่าย ได้ผลลัพธ์คุณภาพสูง',
-        theme_color: '#3b82f6',
-        background_color: '#667eea',
-        display: 'standalone',
-        orientation: 'portrait-primary',
-        scope: '/',
-        start_url: '/',
-        lang: 'th',
-        dir: 'ltr',
-        categories: ['productivity', 'utilities', 'video'],
-        icons: [
-          {
-            src: 'icon-192x192.png',
-            sizes: '192x192',
-            type: 'image/png',
-            purpose: 'maskable any'
-          },
-          {
-            src: 'icon-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable any'
-          },
-          {
-            src: 'apple-touch-icon.png',
-            sizes: '180x180',
-            type: 'image/png'
-          }
-        ],
-        shortcuts: [
-          {
-            name: 'เริ่มแปลวิดีโอ',
-            short_name: 'แปลวิดีโอ',
-            description: 'เริ่มการแปลวิดีโอใหม่',
-            url: '/?action=translate',
-            icons: [
-              {
-                src: 'icon-192x192.png',
-                sizes: '192x192'
-              }
-            ]
-          },
-          {
-            name: 'ดูสถานะ',
-            short_name: 'สถานะ',
-            description: 'ดูสถานะการประมวลผล',
-            url: '/?action=status',
-            icons: [
-              {
-                src: 'icon-192x192.png',
-                sizes: '192x192'
-              }
-            ]
-          }
-        ]
-      },
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-cache',
-              expiration: {
-                maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
-              },
-            }
-          },
-          {
-            urlPattern: /^https:\/\/cdnjs\.cloudflare\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'cdnjs-cache',
-              expiration: {
-                maxEntries: 50,
-                maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
-              }
-            }
-          },
-          {
-            urlPattern: /^https:\/\/api\.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'api-cache',
-              expiration: {
-                maxEntries: 100,
-                maxAgeSeconds: 60 * 5 // 5 minutes
-              },
-              networkTimeoutSeconds: 10
-            }
-          }
-        ]
-      },
-      devOptions: {
-        enabled: true,
-        type: 'module'
-      }
-    })
+    react()
   ],
   resolve: {
     alias: {
@@ -132,10 +25,6 @@ export default defineConfig({
     hmr: {
       port: 5961,
       overlay: true
-    },
-    watch: {
-      usePolling: true,
-      interval: 100
     },
     proxy: {
       '/api': {
@@ -185,10 +74,8 @@ export default defineConfig({
       'socket.io-client'
     ]
   },
-  // ใช้การตั้งค่า PostCSS จากไฟล์ postcss.config.js แทนการ require แบบ ESM ที่นี่
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString())
-  },
-  // test config removed to match Vite types; add Vitest setup in separate vitest.config.ts if needed
+  }
 })
