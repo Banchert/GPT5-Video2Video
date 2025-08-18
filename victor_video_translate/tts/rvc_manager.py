@@ -1,0 +1,219 @@
+"""
+🎭 RVC Model Manager for GPT5 Video Translate
+จัดการโมเดล RVC (Real-Time Voice Cloning)
+"""
+
+import os
+import json
+import shutil
+from pathlib import Path
+from typing import List, Dict, Optional, Any
+import zipfile
+import requests
+from urllib.parse import urlparse
+
+class RVCManager:
+    """จัดการโมเดล RVC"""
+    
+    def __init__(self, models_dir: str = "logs"):
+        self.models_dir = Path(models_dir)
+        self.models_dir.mkdir(parents=True, exist_ok=True)
+        self.models_cache_file = self.models_dir / "models_cache.json"
+        self.models_cache = self._load_cache()
+    
+    def _load_cache(self) -> Dict[str, Any]:
+        """โหลด cache ของโมเดล"""
+        if self.models_cache_file.exists():
+            try:
+                with open(self.models_cache_file, 'r', encoding='utf-8') as f:
+                    return json.load(f)
+            except Exception as e:
+                print(f"⚠️ Error loading RVC cache: {e}")
+        return {"models": {}, "last_refresh": None}
+    
+    def _save_cache(self):
+        """บันทึก cache"""
+        try:
+            with open(self.models_cache_file, 'w', encoding='utf-8') as f:
+                json.dump(self.models_cache, f, indent=2, ensure_ascii=False)
+        except Exception as e:
+            print(f"⚠️ Error saving RVC cache: {e}")
+    
+    def refresh_models(self) -> Dict[str, Any]:
+        """รีเฟรชรายการโมเดล RVC"""
+        print("🔄 Refreshing RVC models...")
+        
+        models = {}
+        
+        # สแกนโฟลเดอร์ logs สำหรับโมเดล RVC
+        for item in self.models_dir.iterdir():
+            if item.is_dir():
+                model_info = self._scan_model_directory(item)
+                if model_info:
+                    models[item.name] = model_info
+        
+        # อัปเดต cache
+        self.models_cache["models"] = models
+        self.models_cache["last_refresh"] = str(Path.cwd())
+        self._save_cache()
+        
+        print(f"✅ Found {len(models)} RVC models")
+        return {
+            "models": models,
+            "total_count": len(models),
+            "models_dir": str(self.models_dir)
+        }
+    
+    def _scan_model_directory(self, model_dir: Path) -> Optional[Dict[str, Any]]:
+        """สแกนโฟลเดอร์โมเดลเพื่อหาข้อมูล"""
+        try:
+            # ตรวจสอบไฟล์ที่จำเป็นสำหรับ RVC model
+            required_files = ["model.pth", "index.pth"]
+            optional_files = ["config.json", "model.yaml", "README.md"]
+            
+            model_files = {}
+            for file in required_files:
+                file_path = model_dir / file
+                if file_path.exists():
+                    model_files[file] = {
+                        "exists": True,
+                        "size": file_path.stat().st_size,
+                        "modified": file_path.stat().st_mtime
+                    }
+                else:
+                    model_files[file] = {"exists": False}
+            
+            # ตรวจสอบไฟล์เสริม
+            for file in optional_files:
+                file_path = model_dir / file
+                if file_path.exists():
+                    model_files[file] = {
+                        "exists": True,
+                        "size": file_path.stat().st_size
+                    }
+            
+            # ตรวจสอบว่าเป็นโมเดลที่สมบูรณ์หรือไม่
+            is_complete = all(model_files[file]["exists"] for file in required_files)
+            
+            if is_complete:
+                return {
+                    "name": model_dir.name,
+                    "path": str(model_dir),
+                    "files": model_files,
+                    "complete": True,
+                    "size_mb": sum(
+                        model_files[file]["size"] for file in model_files 
+                        if model_files[file]["exists"]
+                    ) / (1024 * 1024)
+                }
+            else:
+                return {
+                    "name": model_dir.name,
+                    "path": str(model_dir),
+                    "files": model_files,
+                    "complete": False,
+                    "missing_files": [
+                        file for file in required_files 
+                        if not model_files[file]["exists"]
+                    ]
+                }
+        
+        except Exception as e:
+            print(f"⚠️ Error scanning model {model_dir.name}: {e}")
+            return None
+    
+    def get_models(self, force_refresh: bool = False) -> Dict[str, Any]:
+        """ได้รับรายการโมเดล"""
+        if force_refresh or not self.models_cache["models"]:
+            return self.refresh_models()
+        return self.models_cache
+    
+    def get_model_info(self, model_name: str) -> Optional[Dict[str, Any]]:
+        """ได้รับข้อมูลโมเดลเฉพาะ"""
+        models = self.get_models()
+        return models["models"].get(model_name)
+    
+    def validate_model(self, model_name: str) -> bool:
+        """ตรวจสอบว่าโมเดลใช้งานได้หรือไม่"""
+        model_info = self.get_model_info(model_name)
+        return model_info is not None and model_info.get("complete", False)
+    
+    def upload_model(self, model_file: Path, model_name: Optional[str] = None) -> Dict[str, Any]:
+        """อัปโหลดโมเดล RVC"""
+        try:
+            if not model_file.exists():
+                return {"success": False, "error": "File not found"}
+            
+            # กำหนดชื่อโมเดล
+            if not model_name:
+                model_name = model_file.stem
+            
+            # สร้างโฟลเดอร์สำหรับโมเดล
+            model_dir = self.models_dir / model_name
+            model_dir.mkdir(parents=True, exist_ok=True)
+            
+            # ตรวจสอบว่าเป็นไฟล์ zip หรือไม่
+            if model_file.suffix.lower() == '.zip':
+                # แตกไฟล์ zip
+                with zipfile.ZipFile(model_file, 'r') as zip_ref:
+                    zip_ref.extractall(model_dir)
+                print(f"✅ Extracted model: {model_name}")
+            else:
+                # คัดลอกไฟล์
+                shutil.copy2(model_file, model_dir / model_file.name)
+                print(f"✅ Copied model file: {model_file.name}")
+            
+            # รีเฟรชรายการโมเดล
+            self.refresh_models()
+            
+            return {
+                "success": True,
+                "model_name": model_name,
+                "path": str(model_dir)
+            }
+        
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+    
+    def delete_model(self, model_name: str) -> Dict[str, Any]:
+        """ลบโมเดล RVC"""
+        try:
+            model_dir = self.models_dir / model_name
+            if not model_dir.exists():
+                return {"success": False, "error": "Model not found"}
+            
+            # ลบโฟลเดอร์โมเดล
+            shutil.rmtree(model_dir)
+            
+            # รีเฟรชรายการโมเดล
+            self.refresh_models()
+            
+            return {"success": True, "model_name": model_name}
+        
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+    
+    def get_download_links(self) -> Dict[str, Any]:
+        """ได้รับลิงก์สำหรับดาวน์โหลดโมเดล RVC"""
+        return {
+            "voice_models_com": "https://voice-models.com/",
+            "huggingface_rvc": "https://huggingface.co/lj1995/VoiceConversionWebUI/tree/main/logs",
+            "civitai_rvc": "https://civitai.com/models?type=Checkpoint&sortBy=most_relevant&query=rvc",
+            "github_rvc_collection": "https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI",
+            "instructions": {
+                "download": "ดาวน์โหลดไฟล์ .zip ของโมเดล RVC",
+                "extract": "แตกไฟล์ .zip ไปยังโฟลเดอร์ logs",
+                "structure": "โครงสร้างไฟล์ที่ต้องมี: model.pth, index.pth",
+                "upload": "อัปโหลดไฟล์ .zip ผ่านหน้าเว็บ หรือวางไฟล์ในโฟลเดอร์ logs"
+            }
+        }
+
+# Global RVC manager instance
+_rvc_manager = None
+
+def get_rvc_manager(models_dir: str = "logs") -> RVCManager:
+    """ได้รับ RVC manager instance"""
+    global _rvc_manager
+    if _rvc_manager is None:
+        _rvc_manager = RVCManager(models_dir)
+    return _rvc_manager

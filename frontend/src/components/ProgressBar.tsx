@@ -4,9 +4,13 @@ interface ProgressBarProps {
   progress: number
   stage?: string
   onCancel?: () => void
+  onPause?: () => void
+  onResume?: () => void
+  onReset?: () => void
+  isPaused?: boolean
 }
 
-export const ProgressBar: React.FC<ProgressBarProps> = ({ progress, stage, onCancel }) => {
+export const ProgressBar: React.FC<ProgressBarProps> = ({ progress, stage, onCancel, onPause, onResume, onReset, isPaused }) => {
   const pct = Math.max(0, Math.min(100, progress || 0))
   return (
     <div className="space-y-3">
@@ -17,6 +21,15 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({ progress, stage, onCan
         <span>{stage || 'กำลังประมวลผล...'}</span>
         <div className="flex items-center gap-2">
           <span className="font-medium">{pct}%</span>
+          {onPause && !isPaused && (
+            <button className="btn btn-secondary px-3 py-1" onClick={onPause}>พัก</button>
+          )}
+          {onResume && isPaused && (
+            <button className="btn btn-secondary px-3 py-1" onClick={onResume}>ทำงานต่อ</button>
+          )}
+          {onReset && (
+            <button className="btn btn-secondary px-3 py-1" onClick={onReset}>รีเซ็ต</button>
+          )}
           {onCancel && (
             <button className="btn btn-secondary px-3 py-1" onClick={onCancel}>ยกเลิก</button>
           )}

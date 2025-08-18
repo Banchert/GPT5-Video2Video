@@ -7,23 +7,23 @@
     <meta name="theme-color" content="#3b82f6" />
     <meta name="description" content="ระบบแปลวิดีโอและสร้างเสียงพากย์อัตโนมัติด้วย AI ใช้งานง่าย ได้ผลลัพธ์คุณภาพสูง" />
     <meta name="keywords" content="video translation, AI, subtitle, voice synthesis, Thai language" />
-    <meta name="author" content="GPT5 Video Translate Team" />
+    <meta name="author" content="VICTOR Video Translate Team" />
     
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://gpt5-video-translate.com/" />
-    <meta property="og:title" content="GPT5 Video Translate - ระบบแปลวิดีโอระดับเทพ" />
+    <meta property="og:url" content="https://victor-video-translate.com/" />
+    <meta property="og:title" content="VICTOR Video Translate - ระบบแปลวิดีโอระดับเทพ" />
     <meta property="og:description" content="ระบบแปลวิดีโอและสร้างเสียงพากย์อัตโนมัติด้วย AI ใช้งานง่าย ได้ผลลัพธ์คุณภาพสูง" />
     <meta property="og:image" content="/og-image.jpg" />
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="https://gpt5-video-translate.com/" />
-    <meta property="twitter:title" content="GPT5 Video Translate - ระบบแปลวิดีโอระดับเทพ" />
+    <meta property="twitter:url" content="https://victor-video-translate.com/" />
+    <meta property="twitter:title" content="VICTOR Video Translate - ระบบแปลวิดีโอระดับเทพ" />
     <meta property="twitter:description" content="ระบบแปลวิดีโอและสร้างเสียงพากย์อัตโนมัติด้วย AI ใช้งานง่าย ได้ผลลัพธ์คุณภาพสูง" />
     <meta property="twitter:image" content="/og-image.jpg" />
     
-    <title>GPT5 Video Translate - ระบบแปลวิดีโอระดับเทพ</title>
+    <title>VICTOR Video Translate - ระบบแปลวิดีโอระดับเทพ</title>
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -48,20 +48,8 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script src="/debug-info.js"></script>
     
-    <!-- Service Worker for PWA -->
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js')
-            .then((registration) => {
-              console.log('SW registered: ', registration);
-            })
-            .catch((registrationError) => {
-              console.log('SW registration failed: ', registrationError);
-            });
-        });
-      }
-    </script>
+    <!-- Service Worker is handled by Vite PWA plugin output (registerSW.js). Remove manual registration to avoid double-register issues. -->
   </body>
 </html>

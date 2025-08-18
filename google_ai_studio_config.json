@@ -1,0 +1,37 @@
+{
+  "google_ai_studio": {
+    "enabled": true,
+    "max_workers": 3,
+    "fallback_to_local": true,
+    "accounts": [
+      {
+        "account_id": "account_1",
+        "api_key": "your_api_key_1_here",
+        "quota_limit": 15,
+        "description": "Primary Google AI Studio account"
+      },
+      {
+        "account_id": "account_2", 
+        "api_key": "your_api_key_2_here",
+        "quota_limit": 15,
+        "description": "Secondary Google AI Studio account"
+      },
+      {
+        "account_id": "account_3",
+        "api_key": "your_api_key_3_here", 
+        "quota_limit": 15,
+        "description": "Tertiary Google AI Studio account"
+      }
+    ],
+    "settings": {
+      "request_timeout": 300,
+      "retry_attempts": 3,
+      "retry_delay": 5,
+      "priority_levels": {
+        "high": 1,
+        "medium": 2,
+        "low": 3
+      }
+    }
+  }
+}

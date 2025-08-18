@@ -1,103 +1,93 @@
-# 🎬 GPT5 Video Translate
+# 🎬 VICTOR Video Translate
 
-> แปลวิดีโอและสร้างเสียงพากย์อัตโนมัติด้วย AI - ใช้งานง่าย ได้ผลลัพธ์คุณภาพสูง
+ระบบแปลวิดีโอและสร้างเสียงพากย์อัตโนมัติด้วย AI
 
-[![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://python.org)
-[![React](https://img.shields.io/badge/React-18+-61dafb.svg)](https://reactjs.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-Latest-green.svg)](https://fastapi.tiangolo.com)
+## 🚀 การเริ่มต้นใช้งาน
 
-## ✨ Features
+### วิธีที่ 1: ใช้ start.bat (แนะนำ)
+```bash
+# เริ่มต้นด้วยพอร์ตเริ่มต้น
+start.bat
 
-- 🎯 **แปลภาษาอัตโนมัติ** - รองรับหลายภาษา (ไทย, อังกฤษ, จีน, ญี่ปุ่น, เกาหลี, ฯลฯ)
-- 🤖 **หลาย AI Models** - OpenAI GPT, Google Gemini, OpenRouter (GPT-4, Claude, Llama)
-- 🎵 **TTS พากย์เสียง** - สังเคราะห์เสียงพากย์อัตโนมัติด้วย Edge TTS
-- 🗣️ **Speaker Diarization** - แยกผู้พูดหลายคนได้
-- 📱 **UI สวยงาม** - Modern React UI พร้อม Animations
-- 🌐 **รองรับหลายแหล่ง** - YouTube, ไฟล์วิดีโอ, URL ต่างๆ
-- 📄 **Export Subtitles** - ไฟล์ SRT สำหรับคำบรรยาย
-
-## 🚀 Quick Start
-
-### 1. ติดตั้งระบบ
-
-**Windows (แนะนำ):**
-```cmd
-# รันไฟล์ setup ใหม่
-.\start.bat dev
+# หรือใช้พอร์ตที่กำหนดเอง
+start.bat port 3000
 ```
-- Validate file size and duration with `ffprobe`
-- Language detection and ASR via `faster-whisper`
-- Optional translation via OpenAI API (context-aware). Fallback: copy original text if no API key
-- TTS via Edge TTS (fast/free); speaker-to-voice mapping
-- Re-time synthesized audio to match original segment timestamps; remux back into the video using FFmpeg
-- Chunk processing (configurable chunk duration)
-- Rich progress and logging; automatic temp cleanup
 
-## Planned/optional (stubs included)
-- SeamlessM4T / NLLB translation
-- Pyannote-based speaker diarization and attribute heuristics
-- Advanced segmentation using GPT/Gemini
-- Background music preservation and multi-track output
+### วิธีที่ 2: ใช้ start_improved.bat
+```bash
+# เริ่มต้นด้วยการตั้งค่าขั้นสูง
+start_improved.bat
 
-## Requirements
-- Python 3.10
-- FFmpeg in PATH (`ffmpeg`, `ffprobe`). Windows users can install from https://www.gyan.dev/ffmpeg/ or via `choco install ffmpeg`.
+# หรือใช้พอร์ตที่กำหนดเอง
+start_improved.bat port 3000
+```
 
-## Install
+### วิธีที่ 3: เริ่มต้นเฉพาะ Backend
+```bash
+# เริ่มต้นเฉพาะ FastAPI server
+run_backend.bat
+```
+
+## 📁 โครงสร้างโปรเจค
+
+```
+VICTOR-VIDEO-TRANSLATE/
+├── victor_video_translate/        # Backend Python code
+│   ├── web/                       # FastAPI web server
+│   ├── tts/                       # Text-to-Speech engines
+│   ├── translation/                # Translation services
+│   └── asr/                       # Speech recognition
+├── frontend/                       # React frontend
+├── start.bat                      # ตัวเริ่มต้นหลัก
+├── start_improved.bat             # ตัวเริ่มต้นขั้นสูง
+├── run_backend.bat                # เริ่มต้นเฉพาะ backend
+└── restart_services.bat           # รีสตาร์ทบริการ
+```
+
+## 🔧 ความต้องการของระบบ
+
+- Python 3.8+
+- Node.js 16+
+- npm หรือ yarn
+
+## 📋 การติดตั้ง
+
+1. **Clone โปรเจค**
+```bash
+git clone <repository-url>
+cd VICTOR-VIDEO-TRANSLATE
+```
+
+2. **ติดตั้ง Python dependencies**
 ```bash
 python -m venv .venv
-. .venv/Scripts/activate  # Windows PowerShell: . .venv/Scripts/Activate.ps1
-pip install -r requirements-mvp.txt
+.venv\Scripts\activate  # Windows
+pip install -r requirements.txt
 ```
 
-## Environment
-Copy `.env.example` to `.env` and edit as needed.
-
-- `OPENAI_API_KEY`: optional, for high-quality translation
-- `TARGET_LANGUAGE`: default target language (e.g., `th`, `en`)
-- `CHUNK_SECONDS`: chunk size (default 300)
-- `MAX_FILE_MB` / `MAX_DURATION_MIN`: validation limits
-- `EDGE_TTS_VOICE_DEFAULT`: default Edge TTS voice (e.g., `th-TH-NiwatNeural`)
-- `HUGGINGFACE_TOKEN`: optional for diarization (not required for MVP)
-
-## Usage
+3. **ติดตั้ง Frontend dependencies**
 ```bash
-python -m gpt5_video_translate process "<input_file_or_url>" --target-language th --keep-music false
+cd frontend
+npm install
 ```
 
-Common options:
-- `--target-language/-t`: ISO code of target language (e.g., `th`, `en`, `zh`)
-- `--tts-engine`: `edge` (default) or `openai` (stub)
-- `--diarization/--no-diarization`: enable diarization (requires Hugging Face models; stub by default)
-- `--keep-music`: try to preserve/mix original music (basic mix in MVP)
-- `--output`: explicit output path
+## 🌐 พอร์ตที่ใช้
 
-## Notes
-- If OpenAI API key is not set, translation falls back to source text.
-- For large files, chunks are processed sequentially to control memory. Temporary files are cleaned up at the end.
+- **Backend**: 8181 (FastAPI)
+- **Frontend**: 5959 (Vite dev server)
 
-## Example
-```bash
-python -m gpt5_video_translate process \
-  "https://www.youtube.com/watch?v=dQw4w9WgXcQ" \
-  -t th \
-  --tts-engine edge \
-  --no-diarization
-```
+## 🛠️ การแก้ไขปัญหา
 
-## License
-MIT 
+หากพบปัญหา "Failed to fetch":
+1. ตรวจสอบว่า backend และ frontend กำลังทำงาน
+2. ตรวจสอบ firewall
+3. ลองใช้พอร์ตอื่น: `start.bat port 3000`
 
-## Web UI
-- Start API: `StartWeb.bat` (opens http://localhost:8000)
-- Start Worker: `StartWorker.bat`
-- Redis: install locally or run via Docker (recommended):
-  ```bash
-  docker run -p 6379:6379 --name redis -d redis:7-alpine
-  ```
-- Set `REDIS_URL` in environment if using non-default: `redis://localhost:6379/0`
+## 📚 เอกสารเพิ่มเติม
 
-Notes:
-- Web UI supports URL/file input, target language, API key (stored in browser if chosen), real-time status, transcript preview, and result download.
-- For production, use the provided RQ worker and Redis to process jobs off the API thread. 
+- [STARTUP_GUIDE.md](STARTUP_GUIDE.md) - คู่มือการเริ่มต้นใช้งาน
+- [VIDEO_TRIMMING_GUIDE.md](VIDEO_TRIMMING_GUIDE.md) - คู่มือการตัดวิดีโอ
 
+## 🤝 การสนับสนุน
+
+หากมีปัญหาหรือคำถาม กรุณาสร้าง issue ใน GitHub repository

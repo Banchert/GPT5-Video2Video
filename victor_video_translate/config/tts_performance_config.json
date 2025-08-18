@@ -1,0 +1,50 @@
+{
+  "tts_max_concurrent": 6,
+  "tts_chunk_size": 5000,
+  "max_workers": 3,
+  "max_concurrent_conversions": 4,
+  "temp_cleanup_interval": 300,
+  "gpu_memory_fraction": 0.8,
+  "memory_limit_gb": 8,
+  "gpu_allow_growth": true,
+  "edge_tts_limits": {
+    "max_text_length": 10000,
+    "request_timeout": 30,
+    "retry_delays": [1, 2, 4, 8, 15],
+    "max_retries": 5,
+    "batch_size": 10,
+    "parallel_synthesis": true
+  },
+  "rate_limiting": {
+    "use_cooperative": true,
+    "semaphore_based": true,
+    "adaptive_delays": true,
+    "failure_backoff": true,
+    "smart_batching": true,
+    "dynamic_concurrency": true
+  },
+  "tts_cache": {
+    "enabled": true,
+    "cache_dir": ".tts_cache",
+    "max_size_gb": 5.0,
+    "max_age_days": 60,
+    "cleanup_interval": 1800,
+    "auto_cleanup": true,
+    "compression": true,
+    "dedupe_enabled": true
+  },
+  "performance_optimization": {
+    "connection_pooling": true,
+    "keep_alive": true,
+    "preload_voices": true,
+    "memory_efficient": true,
+    "async_file_io": true
+  },
+  "custom_edge_tts": {
+    "enabled": true,
+    "max_concurrent": 8,
+    "bypass_ms_limits": false,
+    "use_custom_implementation": false,
+    "fallback_to_standard": true
+  }
+}

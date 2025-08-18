@@ -1,0 +1,61 @@
+.video-trimmer-section {
+  margin-bottom: 1.5rem;
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: 8px;
+  padding: 16px;
+  background-color: rgba(249, 250, 251, 0.9);
+}
+
+.video-trimmer-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.video-trimmer-header input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #8b5cf6;
+}
+
+.video-trimmer-header label {
+  font-weight: 500;
+  font-size: 16px;
+}
+
+.video-trimmer-controls {
+  padding: 16px;
+  background-color: rgba(139, 92, 246, 0.05);
+  border-radius: 6px;
+  margin-top: 12px;
+}
+
+.time-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.time-input label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+.time-input input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  border-radius: 6px;
+  background: white;
+}
+
+.help-text {
+  margin-top: 8px;
+  font-size: 14px;
+  color: #6b7280;
+  line-height: 1.4;
+}

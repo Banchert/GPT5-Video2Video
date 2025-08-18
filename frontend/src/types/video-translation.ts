@@ -15,6 +15,15 @@ export interface TranslationJob {
   settings: TranslationSettings;
 }
 
+export interface VideoTrimmingSettings {
+  trim_enabled: boolean;
+  trim_mode: 'manual' | 'auto' | 'none';
+  start_time?: number; // seconds
+  end_time?: number; // seconds
+  auto_trim_threshold?: number; // seconds for auto trim
+  preserve_audio_quality: boolean;
+}
+
 export interface TranslationSettings {
   source_language: string;
   target_language: string;
@@ -24,6 +33,7 @@ export interface TranslationSettings {
   speaker_diarization: boolean;
   voice_matching: boolean;
   quality: 'fast' | 'balanced' | 'high';
+  video_trimming: VideoTrimmingSettings;
 }
 
 export interface SpeakerProfile {
@@ -34,6 +44,14 @@ export interface SpeakerProfile {
   age_group: 'child' | 'adult' | 'elder' | 'unknown';
   confidence: number;
   voice_characteristics?: VoiceCharacteristics;
+  avg_pitch: number;
+  segments_count: number;
+  duration: number;
+  avg_energy: number;
+  tts_voice_male: string;
+  tts_voice_female: string;
+  custom_voice?: string;
+  recommended_tts_voice: string;
 }
 
 export interface VoiceCharacteristics {
@@ -111,6 +129,16 @@ export interface SegmentComplete {
 export interface JobComplete {
   timeline_path: string;
   output_path: string;
+}
+
+export interface VoiceMapping {
+  speaker_id: string;
+  gender: string;
+  tts_provider: string;
+  voice_name: string;
+  custom_voice?: string;
+  speed_rate: number;
+  pitch_adjustment: number;
 }
 
 export interface ErrorMessage {

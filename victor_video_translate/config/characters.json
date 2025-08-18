@@ -1,0 +1,9 @@
+{
+  "speaker_map": {
+    "speaker_1": {"role": "เด็กชาย", "voice": "en-US-DavisNeural"},
+    "speaker_2": {"role": "ผู้หญิงวัยกลางคน", "voice": "th-TH-PremwadeeNeural"},
+    "speaker_3": {"role": "ชายสูงอายุ", "voice": "th-TH-NiwatNeural"}
+  }
+}
+
+

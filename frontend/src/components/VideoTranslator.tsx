@@ -7,11 +7,14 @@ import { FileUpload } from './FileUpload';
 import { RealTimeUpdates } from './RealTimeUpdates';
 import { VideoPreview } from './VideoPreview';
 import { DownloadSection } from './DownloadSection';
+import { VideoTrimmingPanel } from './VideoTrimmingPanel';
+import { VideoTrimmingExample } from './VideoTrimmingExample';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { useTranslationJob } from '../hooks/useTranslationJob';
 import { 
   TranslationJob, 
-  TimelineData 
+  TimelineData,
+  VideoTrimmingSettings
 } from '../types/video-translation';
 
 interface VideoTranslatorProps {
@@ -26,9 +29,14 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
   const [currentJob, setCurrentJob] = useState<TranslationJob | null>(null);
   const [timelineData, setTimelineData] = useState<TimelineData | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [includeSubtitle, setIncludeSubtitle] = useState(true);
+  const [jobSettings, setJobSettings] = useState<Record<string, string>>({});
   const [progress, setProgress] = useState(0);
   const [currentStage, setCurrentStage] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
+  const [isPaused, setIsPaused] = useState(false);
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [videoSize, setVideoSize] = useState(0);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -46,6 +54,51 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
     startJob, 
     cancelJob 
   } = useTranslationJob();
+
+  // Video trimming settings
+  const [trimmingSettings, setTrimmingSettings] = useState<VideoTrimmingSettings>({
+    trim_enabled: false,
+    trim_mode: 'none',
+    start_time: 0,
+    end_time: 0,
+    auto_trim_threshold: 5,
+    preserve_audio_quality: true
+  });
+
+  const handleVideoInfoChange = useCallback((duration: number, size: number) => {
+    setVideoDuration(duration);
+    setVideoSize(size);
+    
+    // อัปเดตการตั้งค่าการตัดเริ่มต้น
+    if (duration > 0) {
+      setTrimmingSettings(prev => ({
+        ...prev,
+        end_time: duration
+      }));
+    }
+  }, []);
+
+  const handleTrimmingSettingsChange = useCallback((settings: VideoTrimmingSettings) => {
+    setTrimmingSettings(settings);
+  }, []);
+
+  const getBackendUrl = useCallback(() => {
+    const envUrl = (import.meta as any).env?.VITE_BACKEND_URL as string | undefined
+    if (envUrl && typeof envUrl === 'string' && envUrl.trim().length > 0) {
+      return envUrl.replace(/\/$/, '')
+    }
+    const isDev = Boolean((import.meta as any).env?.DEV)
+    if (isDev) {
+      // Use Vite proxy in dev
+      return '/api'
+    }
+    // In production, assume same-origin backend
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      return window.location.origin
+    }
+    // Fallback
+    return 'http://127.0.0.1:8181'
+  }, [])
 
   const getWebSocketUrl = useCallback((jobId: string) => {
     const envUrl = (import.meta as any).env?.VITE_BACKEND_URL as string | undefined
@@ -73,7 +126,7 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
     }
 
     // Last resort
-    return `ws://127.0.0.1:8001/ws/${jobId}`
+    return `ws://127.0.0.1:8181/ws/${jobId}`
   }, [])
   
   // Handle file upload
@@ -90,7 +143,17 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
       setCurrentStage('กำลังอัปโหลดไฟล์...');
       
       // Start translation job
-      const job = await startJob(file, apiKey);
+      const extra: Record<string, string> = { 
+        include_subtitle: includeSubtitle ? 'true' : 'false',
+        trim_enabled: trimmingSettings.trim_enabled ? 'true' : 'false',
+        trim_mode: trimmingSettings.trim_mode,
+        start_time: trimmingSettings.start_time?.toString() || '0',
+        end_time: trimmingSettings.end_time?.toString() || '0',
+        auto_trim_threshold: trimmingSettings.auto_trim_threshold?.toString() || '5',
+        preserve_audio_quality: trimmingSettings.preserve_audio_quality ? 'true' : 'false'
+      };
+      for (const [k, v] of Object.entries(jobSettings)) extra[k] = String(v);
+      const job = await startJob(file, apiKey, false, extra);
       setCurrentJob({
         job_id: job.job_id,
         status: 'pending',
@@ -108,7 +171,8 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
           preserve_timing: true,
           speaker_diarization: false,
           voice_matching: true,
-          quality: 'balanced'
+          quality: 'balanced',
+          video_trimming: trimmingSettings
         }
       });
       
@@ -163,15 +227,33 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
           break;
           
         case 'job_complete':
+        case 'completed':
           setIsProcessing(false);
           setProgress(100);
           setCurrentStage('เสร็จสิ้น');
+          
+          // Update job status
+          if (currentJob) {
+            setCurrentJob({
+              ...currentJob,
+              status: 'completed',
+              progress: 100,
+              current_stage: 'เสร็จสิ้น',
+              updated_at: new Date().toISOString(),
+              output_path: data.output_path || currentJob.output_path
+            });
+          }
           
           // Load final timeline
           if (data.timeline_path) {
             (async () => {
               try {
-                const response = await fetch(data.timeline_path);
+                const base = getBackendUrl()
+                // Handle absolute and relative paths
+                const timelinePath = data.timeline_path.startsWith('http') 
+                  ? data.timeline_path 
+                  : `${base}${data.timeline_path.startsWith('/') ? '' : '/'}${data.timeline_path}`
+                const response = await fetch(timelinePath);
                 const timeline = await response.json();
                 setTimelineData(timeline);
               } catch (err) {
@@ -182,8 +264,18 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
           break;
           
         case 'error':
-          setError(data.message);
+          setError(data.message || 'เกิดข้อผิดพลาดในการประมวลผล');
           setIsProcessing(false);
+          setProgress(0);
+          setCurrentStage('เกิดข้อผิดพลาด');
+          break;
+          
+        case 'job_failed':
+        case 'failed':
+          setError(data.message || data.detail || 'การแปลล้มเหลว');
+          setIsProcessing(false);
+          setProgress(0);
+          setCurrentStage('ล้มเหลว');
           break;
       }
       
@@ -216,7 +308,17 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
       setCurrentStage('กำลังดาวน์โหลดวิดีโอ...');
       
       // Start translation job with URL
-      const job = await startJob(url, apiKey, true);
+      const extra: Record<string, string> = { 
+        include_subtitle: includeSubtitle ? 'true' : 'false',
+        trim_enabled: trimmingSettings.trim_enabled ? 'true' : 'false',
+        trim_mode: trimmingSettings.trim_mode,
+        start_time: trimmingSettings.start_time?.toString() || '0',
+        end_time: trimmingSettings.end_time?.toString() || '0',
+        auto_trim_threshold: trimmingSettings.auto_trim_threshold?.toString() || '5',
+        preserve_audio_quality: trimmingSettings.preserve_audio_quality ? 'true' : 'false'
+      };
+      for (const [k, v] of Object.entries(jobSettings)) extra[k] = String(v);
+      const job = await startJob(url, apiKey, true, extra);
       setCurrentJob({
         job_id: job.job_id,
         status: 'pending',
@@ -234,7 +336,8 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
           preserve_timing: true,
           speaker_diarization: false,
           voice_matching: true,
-          quality: 'balanced'
+          quality: 'balanced',
+          video_trimming: trimmingSettings
         }
       });
       
@@ -251,32 +354,82 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
   }, [apiKey, startJob, connect]);
   
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
-      <div className="max-w-7xl mx-auto">
+    <div style={{ 
+      minHeight: '100vh', 
+      background: 'linear-gradient(135deg, #eff6ff 0%, #e0e7ff 100%)',
+      padding: '1.5rem'
+    }}>
+      <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
         {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-4">
-            🎬 ระบบแปลวิดีโอระดับเทพ
+        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+          <h1 style={{ 
+            fontSize: '2.5rem', 
+            fontWeight: '700', 
+            color: '#1f2937', 
+            marginBottom: '1rem',
+            margin: '0 0 1rem 0'
+          }}>
+            🎬 VICTOR Video Translate
           </h1>
-          <p className="text-xl text-gray-600">
-            แปลวิดีโอพร้อมรักษาจังหวะการพูดและแยกตัวละครแบบแม่นยำ
+          <p style={{ 
+            fontSize: '1.125rem', 
+            color: '#4b5563',
+            margin: '0'
+          }}>
+            ระบบแปลวิดีโอและสร้างเสียงพากย์อัตโนมัติด้วย AI
           </p>
         </div>
         
         {/* API Key Input */}
-        <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
-          <h2 className="text-2xl font-semibold mb-4">🔑 API Configuration</h2>
-          <div className="flex gap-4">
+        <div style={{
+          background: 'white',
+          borderRadius: '0.75rem',
+          boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
+          padding: '1.5rem',
+          marginBottom: '1.5rem'
+        }}>
+          <h2 style={{ 
+            fontSize: '1.5rem', 
+            fontWeight: '600', 
+            marginBottom: '1rem',
+            color: '#1f2937',
+            margin: '0 0 1rem 0'
+          }}>
+            🔑 API Configuration
+          </h2>
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
             <input
               type="password"
               placeholder="ใส่ API Key ของคุณ"
               value={apiKey || ''}
               onChange={(e) => onApiKeyChange?.(e.target.value)}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              style={{
+                flex: '1',
+                minWidth: '300px',
+                padding: '0.75rem',
+                border: '1px solid #d1d5db',
+                borderRadius: '0.5rem',
+                fontSize: '0.875rem',
+                outline: 'none',
+                transition: 'border-color 0.2s ease'
+              }}
+              onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+              onBlur={(e) => e.target.style.borderColor = '#d1d5db'}
             />
             <button
               onClick={() => onApiKeyChange?.('')}
-              className="px-6 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors"
+              style={{
+                padding: '0.75rem 1.5rem',
+                background: '#6b7280',
+                color: 'white',
+                border: 'none',
+                borderRadius: '0.5rem',
+                cursor: 'pointer',
+                transition: 'background-color 0.2s ease',
+                fontWeight: '500'
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.background = '#4b5563'}
+              onMouseLeave={(e) => e.currentTarget.style.background = '#6b7280'}
             >
               ล้าง
             </button>
@@ -284,15 +437,92 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
         </div>
         
         {/* File Upload & URL Input */}
-        <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
-          <h2 className="text-2xl font-semibold mb-4">📁 อัปโหลดวิดีโอ</h2>
+        <div style={{
+          background: 'white',
+          borderRadius: '0.75rem',
+          boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
+          padding: '1.5rem',
+          marginBottom: '1.5rem'
+        }}>
+          <h2 style={{ 
+            fontSize: '1.5rem', 
+            fontWeight: '600', 
+            marginBottom: '1rem',
+            color: '#1f2937',
+            margin: '0 0 1rem 0'
+          }}>
+            📁 อัปโหลดวิดีโอ
+          </h2>
+          <div style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <input 
+              id="toggle-sub" 
+              type="checkbox" 
+              checked={includeSubtitle} 
+              onChange={(e) => setIncludeSubtitle(e.target.checked)}
+              style={{ accentColor: '#3b82f6' }}
+            />
+            <label 
+              htmlFor="toggle-sub"
+              style={{ fontSize: '0.875rem', color: '#374151', cursor: 'pointer' }}
+            >
+              เพิ่มคำบรรยาย (Subtitle)
+            </label>
+          </div>
           <FileUpload
             onFileUpload={handleFileUpload}
             onUrlInput={handleUrlInput}
+            onVideoInfoChange={handleVideoInfoChange}
             isProcessing={isProcessing}
+            onUrlProcessingStart={(jobId: string, url: string) => {
+              // สร้าง job object และเชื่อมต่อ WebSocket
+              setCurrentJob({
+                job_id: jobId,
+                status: 'pending',
+                progress: 0,
+                current_stage: 'เริ่มต้นการประมวลผล URL...',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                input_path: url,
+                output_path: '',
+                settings: {
+                  source_language: 'auto',
+                  target_language: 'lo',
+                  translation_backend: 'offline',
+                  tts_voice: 'auto',
+                  preserve_timing: true,
+                  speaker_diarization: false,
+                  voice_matching: true,
+                  quality: 'balanced',
+                  video_trimming: trimmingSettings
+                }
+              });
+              
+              // เชื่อมต่อ WebSocket
+              connect(getWebSocketUrl(jobId));
+              setIsProcessing(true);
+            }}
             ref={fileInputRef}
           />
         </div>
+
+        {/* Video Trimming Panel */}
+        {videoDuration > 0 && (
+          <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <VideoTrimmingPanel
+              settings={trimmingSettings}
+              onSettingsChange={handleTrimmingSettingsChange}
+              videoDuration={videoDuration}
+              isProcessing={isProcessing}
+            />
+          </div>
+        )}
+
+        {/* Video Trimming Examples */}
+        {videoDuration > 0 && (
+          <div className="mb-6">
+            <VideoTrimmingExample />
+          </div>
+        )}
         
         {/* Progress & Status */}
         {isProcessing && (
@@ -301,7 +531,31 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
             <ProgressBar 
               progress={progress} 
               stage={currentStage}
-              onCancel={handleCancelJob}
+            onCancel={handleCancelJob}
+            onPause={async () => {
+              if (!currentJob) return;
+              try {
+                const base = getBackendUrl()
+                await fetch(`${base}/pause/${currentJob.job_id}`, { method: 'POST' })
+                setIsPaused(true)
+              } catch {}
+            }}
+            onResume={async () => {
+              if (!currentJob) return;
+              try {
+                const base = getBackendUrl()
+                await fetch(`${base}/resume/${currentJob.job_id}`, { method: 'POST' })
+                setIsPaused(false)
+              } catch {}
+            }}
+            onReset={async () => {
+              if (!currentJob) return;
+              try {
+                const base = getBackendUrl()
+                await fetch(`${base}/reset/${currentJob.job_id}`, { method: 'POST' })
+              } catch {}
+            }}
+            isPaused={isPaused}
             />
             <RealTimeUpdates 
               messages={messages}
@@ -356,7 +610,7 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
           <h2 className="text-2xl font-semibold mb-4">⚙️ การตั้งค่า</h2>
           <TranslationSettings 
             onSettingsChange={(settings) => {
-              console.log('Settings changed:', settings);
+              setJobSettings(prev => ({ ...prev, ...Object.fromEntries(Object.entries(settings).map(([k, v]) => [k, String(v)])) }))
             }}
           />
         </div>
@@ -381,9 +635,43 @@ export const VideoTranslator: React.FC<VideoTranslatorProps> = ({
                   <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
                 </svg>
               </div>
-              <div className="ml-3">
+              <div className="ml-3 flex-1">
                 <h3 className="text-sm font-medium text-red-800">เกิดข้อผิดพลาด</h3>
                 <div className="mt-2 text-sm text-red-700">{error}</div>
+                {currentJob && (
+                  <div className="mt-3">
+                    <button
+                      onClick={() => {
+                        setError(null);
+                        setIsProcessing(false);
+                        setCurrentJob(null);
+                        setProgress(0);
+                        setCurrentStage('');
+                      }}
+                      className="bg-red-100 hover:bg-red-200 text-red-800 text-xs font-medium px-3 py-1 rounded"
+                    >
+                      ล้างข้อผิดพลาดและลองใหม่
+                    </button>
+                    {currentJob.job_id && (
+                      <button
+                        onClick={async () => {
+                          try {
+                            const base = getBackendUrl();
+                            const response = await fetch(`${base}/logs/${currentJob.job_id}`);
+                            const data = await response.json();
+                            console.log('Job logs:', data.logs);
+                            alert('ดู Console สำหรับ logs รายละเอียด');
+                          } catch (err) {
+                            console.error('Failed to fetch logs:', err);
+                          }
+                        }}
+                        className="ml-2 bg-blue-100 hover:bg-blue-200 text-blue-800 text-xs font-medium px-3 py-1 rounded"
+                      >
+                        ดู Debug Logs
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>

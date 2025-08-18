@@ -1,69 +1,220 @@
 {
   "models": {
-    "openai/gpt-4o": {
-      "name": "GPT-4 Omni",
-      "description": "OpenAI's most advanced multimodal flagship model",
-      "pricing": "$5.00 / 1M tokens",
-      "context_length": 128000,
-      "recommended": true
-    },
     "openai/gpt-4o-mini": {
-      "name": "GPT-4 Omni Mini",
-      "description": "Affordable and intelligent small model for fast, lightweight tasks",
-      "pricing": "$0.15 / 1M tokens",
+      "name": "GPT-4o Mini",
+      "provider": "OpenAI",
+      "price_per_1m_tokens": 0.15,
       "context_length": 128000,
-      "recommended": true
+      "best_for": "การแปลทั่วไป คุ้มค่า",
+      "description": "โมเดลที่คุ้มค่าที่สุดสำหรับการแปลภาษา เร็วและแม่นยำ"
+    },
+    "openai/gpt-4o": {
+      "name": "GPT-4o",
+      "provider": "OpenAI", 
+      "price_per_1m_tokens": 5.00,
+      "context_length": 128000,
+      "best_for": "การแปลที่ต้องการความแม่นยำสูงสุด",
+      "description": "โมเดลที่ทรงพลังที่สุดของ OpenAI เหมาะสำหรับงานที่ต้องการความแม่นยำสูง"
+    },
+    "openai/gpt-4-turbo": {
+      "name": "GPT-4 Turbo",
+      "provider": "OpenAI",
+      "price_per_1m_tokens": 10.00,
+      "context_length": 128000,
+      "best_for": "การแปลที่ซับซ้อน",
+      "description": "GPT-4 ที่ปรับปรุงแล้ว รองรับ context ยาว"
     },
     "anthropic/claude-3.5-sonnet": {
       "name": "Claude 3.5 Sonnet",
-      "description": "Most intelligent model from Anthropic",
-      "pricing": "$3.00 / 1M tokens",
+      "provider": "Anthropic",
+      "price_per_1m_tokens": 3.00,
       "context_length": 200000,
-      "recommended": true
+      "best_for": "การแปลที่ต้องการความเข้าใจ context สูง",
+      "description": "Claude ที่เก่งเรื่องการเข้าใจบริบทและความหมาย"
     },
     "anthropic/claude-3-haiku": {
       "name": "Claude 3 Haiku",
-      "description": "Fastest and most compact model from Anthropic",
-      "pricing": "$0.25 / 1M tokens",
+      "provider": "Anthropic", 
+      "price_per_1m_tokens": 0.25,
       "context_length": 200000,
-      "recommended": false
-    },
-    "google/gemini-pro-1.5": {
-      "name": "Gemini Pro 1.5",
-      "description": "Google's best model for scaling across a diverse set of tasks",
-      "pricing": "$7.00 / 1M tokens",
-      "context_length": 2800000,
-      "recommended": false
+      "best_for": "การแปลทั่วไป เร็วและถูก",
+      "description": "Claude ที่เร็วและประหยัด เหมาะสำหรับการแปลทั่วไป"
     },
     "google/gemini-flash-1.5": {
       "name": "Gemini Flash 1.5",
-      "description": "Google's fast and versatile performance across a diverse variety of tasks",
-      "pricing": "$0.075 / 1M tokens",
+      "provider": "Google",
+      "price_per_1m_tokens": 0.075,
       "context_length": 1000000,
-      "recommended": true
+      "best_for": "วิดีโอยาวๆ งบประมาณจำกัด",
+      "description": "Gemini ที่รองรับ context ยาวมาก ราคาถูกมาก"
     },
-    "meta-llama/llama-3.1-70b-instruct": {
-      "name": "Llama 3.1 70B Instruct",
-      "description": "Meta's flagship 70B parameter model",
-      "pricing": "$0.59 / 1M tokens",
-      "context_length": 131072,
-      "recommended": false
+    "google/gemini-pro": {
+      "name": "Gemini Pro",
+      "provider": "Google",
+      "price_per_1m_tokens": 0.50,
+      "context_length": 1000000,
+      "best_for": "การแปลที่ต้องการคุณภาพสูง",
+      "description": "Gemini Pro ที่ทรงพลัง รองรับ context ยาวมาก"
     },
     "meta-llama/llama-3.1-8b-instruct": {
       "name": "Llama 3.1 8B Instruct",
-      "description": "Meta's 8B parameter model, great for simple tasks",
-      "pricing": "$0.055 / 1M tokens",
-      "context_length": 131072,
-      "recommended": false
+      "provider": "Meta",
+      "price_per_1m_tokens": 0.20,
+      "context_length": 8192,
+      "best_for": "การแปลทั่วไป ราคาประหยัด",
+      "description": "Llama 3.1 ที่ปรับแต่งสำหรับการสนทนา"
     },
-    "mistralai/mistral-large": {
-      "name": "Mistral Large",
-      "description": "Mistral's flagship model with strong performance",
-      "pricing": "$3.00 / 1M tokens",
-      "context_length": 128000,
-      "recommended": false
+    "meta-llama/llama-3.1-70b-instruct": {
+      "name": "Llama 3.1 70B Instruct", 
+      "provider": "Meta",
+      "price_per_1m_tokens": 0.80,
+      "context_length": 8192,
+      "best_for": "การแปลที่ต้องการคุณภาพสูง",
+      "description": "Llama 3.1 ขนาดใหญ่ ที่ทรงพลังมาก"
+    },
+    "mistralai/mistral-7b-instruct": {
+      "name": "Mistral 7B Instruct",
+      "provider": "Mistral AI",
+      "price_per_1m_tokens": 0.14,
+      "context_length": 32768,
+      "best_for": "การแปลทั่วไป คุ้มค่า",
+      "description": "Mistral ที่ทรงพลังและประหยัด"
+    },
+    "mistralai/mixtral-8x7b-instruct": {
+      "name": "Mixtral 8x7B Instruct",
+      "provider": "Mistral AI",
+      "price_per_1m_tokens": 0.24,
+      "context_length": 32768,
+      "best_for": "การแปลที่ต้องการคุณภาพสูง",
+      "description": "Mixtral ที่ใช้ MoE architecture ทรงพลัง"
+    },
+    "perplexity/llama-3.1-8b-instruct": {
+      "name": "Perplexity Llama 3.1 8B",
+      "provider": "Perplexity",
+      "price_per_1m_tokens": 0.20,
+      "context_length": 8192,
+      "best_for": "การแปลทั่วไป",
+      "description": "Llama 3.1 ที่ปรับแต่งโดย Perplexity"
+    },
+    "perplexity/llama-3.1-70b-instruct": {
+      "name": "Perplexity Llama 3.1 70B",
+      "provider": "Perplexity",
+      "price_per_1m_tokens": 0.80,
+      "context_length": 8192,
+      "best_for": "การแปลที่ต้องการคุณภาพสูง",
+      "description": "Llama 3.1 ขนาดใหญ่ ที่ปรับแต่งโดย Perplexity"
+    },
+    "nousresearch/nous-hermes-2-mixtral-8x7b-dpo": {
+      "name": "Nous Hermes 2 Mixtral",
+      "provider": "Nous Research",
+      "price_per_1m_tokens": 0.20,
+      "context_length": 32768,
+      "best_for": "การแปลที่ต้องการคุณภาพสูง",
+      "description": "Mixtral ที่ปรับแต่งโดย Nous Research"
+    },
+    "microsoft/wizardlm-2-8x22b": {
+      "name": "WizardLM 2 8x22B",
+      "provider": "Microsoft",
+      "price_per_1m_tokens": 0.60,
+      "context_length": 65536,
+      "best_for": "การแปลที่ซับซ้อน",
+      "description": "WizardLM ที่ทรงพลังจาก Microsoft"
+    },
+    "microsoft/wizardlm-2-7b": {
+      "name": "WizardLM 2 7B",
+      "provider": "Microsoft",
+      "price_per_1m_tokens": 0.20,
+      "context_length": 32768,
+      "best_for": "การแปลทั่วไป",
+      "description": "WizardLM ขนาดเล็ก ที่ประหยัด"
+    },
+    "01-ai/yi-34b-chat": {
+      "name": "Yi 34B Chat",
+      "provider": "01.AI",
+      "price_per_1m_tokens": 0.60,
+      "context_length": 4096,
+      "best_for": "การแปลที่ต้องการคุณภาพสูง",
+      "description": "Yi ที่ทรงพลังจาก 01.AI"
+    },
+    "01-ai/yi-6b-chat": {
+      "name": "Yi 6B Chat",
+      "provider": "01.AI",
+      "price_per_1m_tokens": 0.20,
+      "context_length": 4096,
+      "best_for": "การแปลทั่วไป",
+      "description": "Yi ขนาดเล็ก ที่ประหยัด"
+    },
+    "deepseek-ai/deepseek-coder-33b-instruct": {
+      "name": "DeepSeek Coder 33B",
+      "provider": "DeepSeek AI",
+      "price_per_1m_tokens": 0.60,
+      "context_length": 16384,
+      "best_for": "การแปลที่เกี่ยวข้องกับโค้ด",
+      "description": "DeepSeek ที่เก่งเรื่องการเขียนโค้ด"
+    },
+    "deepseek-ai/deepseek-llm-7b-chat": {
+      "name": "DeepSeek LLM 7B Chat",
+      "provider": "DeepSeek AI",
+      "price_per_1m_tokens": 0.20,
+      "context_length": 32768,
+      "best_for": "การแปลทั่วไป",
+      "description": "DeepSeek ขนาดเล็ก ที่ประหยัด"
+    },
+    "qwen/qwen2.5-72b-instruct": {
+      "name": "Qwen 2.5 72B Instruct",
+      "provider": "Alibaba",
+      "price_per_1m_tokens": 0.80,
+      "context_length": 32768,
+      "best_for": "การแปลที่ต้องการคุณภาพสูงสุด",
+      "description": "Qwen 2.5 ที่ทรงพลังจาก Alibaba"
+    },
+    "qwen/qwen2.5-14b-instruct": {
+      "name": "Qwen 2.5 14B Instruct",
+      "provider": "Alibaba",
+      "price_per_1m_tokens": 0.30,
+      "context_length": 32768,
+      "best_for": "การแปลที่ต้องการคุณภาพสูง",
+      "description": "Qwen 2.5 ขนาดกลาง ที่ทรงพลัง"
+    },
+    "qwen/qwen2.5-7b-instruct": {
+      "name": "Qwen 2.5 7B Instruct",
+      "provider": "Alibaba",
+      "price_per_1m_tokens": 0.20,
+      "context_length": 32768,
+      "best_for": "การแปลทั่วไป",
+      "description": "Qwen 2.5 ขนาดเล็ก ที่ประหยัด"
     }
   },
   "default_model": "openai/gpt-4o-mini",
-  "note": "ราคาและรายละเอียดอาจเปลี่ยนแปลงได้ตามเวลา โปรดตรวจสอบที่ openrouter.ai"
+  "categories": {
+    "budget": [
+      "google/gemini-flash-1.5",
+      "mistralai/mistral-7b-instruct",
+      "anthropic/claude-3-haiku",
+      "meta-llama/llama-3.1-8b-instruct",
+      "perplexity/llama-3.1-8b-instruct"
+    ],
+    "balanced": [
+      "openai/gpt-4o-mini",
+      "anthropic/claude-3.5-sonnet",
+      "google/gemini-pro",
+      "mistralai/mixtral-8x7b-instruct",
+      "microsoft/wizardlm-2-7b"
+    ],
+    "premium": [
+      "openai/gpt-4o",
+      "openai/gpt-4-turbo",
+      "microsoft/wizardlm-2-8x22b",
+      "qwen/qwen2.5-72b-instruct",
+      "01-ai/yi-34b-chat"
+    ]
+  },
+  "recommendations": {
+    "translation_general": "openai/gpt-4o-mini",
+    "translation_quality": "openai/gpt-4o",
+    "translation_context": "anthropic/claude-3.5-sonnet",
+    "translation_budget": "google/gemini-flash-1.5",
+    "translation_long_video": "google/gemini-flash-1.5",
+    "translation_code": "deepseek-ai/deepseek-coder-33b-instruct"
+  }
 }

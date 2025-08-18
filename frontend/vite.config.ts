@@ -129,23 +129,32 @@ export default defineConfig({
     host: true,
     open: true,
     cors: true,
+    hmr: {
+      port: 5961,
+      overlay: true
+    },
+    watch: {
+      usePolling: true,
+      interval: 100
+    },
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8000',
+        target: 'http://localhost:8181',
         changeOrigin: true,
         secure: false
       },
       '/ws': {
-        target: 'ws://127.0.0.1:8000',
-        ws: true
+        target: 'ws://localhost:8181',
+        ws: true,
+        changeOrigin: true,
       }
     }
   },
   build: {
-    target: 'esnext',
+    target: 'es2020',
     outDir: 'dist',
-    sourcemap: false,
-    minify: 'terser',
+    sourcemap: true,
+    minify: 'esbuild',
     rollupOptions: {
       output: {
         manualChunks: {
@@ -153,12 +162,6 @@ export default defineConfig({
           ui: ['framer-motion', 'react-router-dom'],
           utils: ['lodash-es', 'date-fns', 'clsx', 'tailwind-merge']
         }
-      }
-    },
-    terserOptions: {
-      compress: {
-        drop_console: true,
-        drop_debugger: true
       }
     }
   },

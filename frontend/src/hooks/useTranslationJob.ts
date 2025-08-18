@@ -22,22 +22,36 @@ export function useTranslationJob() {
       return window.location.origin
     }
     // Fallback for non-browser contexts
-    return 'http://127.0.0.1:8001'
+    return 'http://127.0.0.1:8181'
   })()
 
-  const startJob = useCallback(async (input: File | string, apiKey: string, isUrl = false): Promise<JobResult> => {
+  const startJob = useCallback(async (input: File | string, apiKey: string, isUrl = false, extraFields?: Record<string, string>): Promise<JobResult> => {
     const form = new FormData()
     form.append('api_key', apiKey)
-    // Provide sane defaults expected by backend
-    form.append('target_language', 'th')
-    form.append('translation_backend', 'openai')
-    form.append('diarization', 'False')
-    form.append('processing_mode', 'offline')
-    // Disable Demucs by default to avoid extra dependency unless user enables it explicitly
-    form.append('enable_audio_separation', 'false')
-    form.append('demucs_model', 'htdemucs')
-    form.append('music_level', '-18')
-    form.append('force_direct', 'true')
+    // Defaults are now driven by UI; only append if not provided by extraFields
+    const defaults: Record<string, string> = {
+      target_language: 'th',
+      translation_backend: 'openai',
+      diarization: 'False',
+      processing_mode: 'offline',
+      enable_audio_separation: 'false',
+      demucs_model: 'htdemucs',
+      music_level: '-18',
+      force_direct: 'true',
+      // ASR defaults
+      asr_model: 'medium',
+      asr_device: 'auto',
+      beam_size: '5',
+      vad_filter: 'true'
+    }
+    for (const [k, v] of Object.entries(defaults)) {
+      if (!extraFields || !(k in extraFields)) form.append(k, v)
+    }
+    if (extraFields) {
+      for (const [k, v] of Object.entries(extraFields)) {
+        form.append(k, v)
+      }
+    }
     if (isUrl && typeof input === 'string') {
       form.append('url', input)
     } else if (input instanceof File) {
@@ -63,12 +77,20 @@ export function useTranslationJob() {
     return res.json()
   }, [backendBase])
 
-  const cancelJob = useCallback(async (_jobId: string) => {
-    // No cancel endpoint provided in backend; noop for now
-    return
-  }, [])
+  const cancelJob = useCallback(async (jobId: string) => {
+    try {
+      const res = await fetch(`${backendBase}/cancel/${jobId}`, { method: 'POST' })
+      if (!res.ok) {
+        const errorText = await res.text()
+        throw new Error(`Failed to cancel job: ${errorText}`)
+      }
+      const result = await res.json()
+      return result
+    } catch (error) {
+      console.error('Error cancelling job:', error)
+      throw error
+    }
+  }, [backendBase])
 
   return { startJob, getJobStatus, cancelJob }
 }
-
-
