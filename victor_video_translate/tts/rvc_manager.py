@@ -51,6 +51,9 @@ class RVCManager:
                 model_info = self._scan_model_directory(item)
                 if model_info:
                     models[item.name] = model_info
+                    # แสดงข้อมูลโมเดลที่พบ
+                    status = "✅" if model_info.get("complete", False) else "⚠️"
+                    print(f"{status} {item.name}: {'Complete' if model_info.get('complete', False) else 'Incomplete'}")
         
         # อัปเดต cache
         self.models_cache["models"] = models
@@ -68,22 +71,56 @@ class RVCManager:
         """สแกนโฟลเดอร์โมเดลเพื่อหาข้อมูล"""
         try:
             # ตรวจสอบไฟล์ที่จำเป็นสำหรับ RVC model
-            required_files = ["model.pth", "index.pth"]
-            optional_files = ["config.json", "model.yaml", "README.md"]
+            # รองรับทั้งชื่อไฟล์มาตรฐานและชื่อไฟล์ที่ใช้จริง
+            required_patterns = [
+                ["model.pth", "index.pth"],  # ชื่อไฟล์มาตรฐาน
+                ["*.pth", "*.index"],        # ชื่อไฟล์ที่ใช้จริง (เช่น STS73.pth, STS73.index)
+            ]
             
             model_files = {}
-            for file in required_files:
-                file_path = model_dir / file
-                if file_path.exists():
-                    model_files[file] = {
-                        "exists": True,
-                        "size": file_path.stat().st_size,
-                        "modified": file_path.stat().st_mtime
+            is_complete = False
+            
+            # ลองตรวจสอบแต่ละรูปแบบ
+            for pattern_pair in required_patterns:
+                pth_pattern, index_pattern = pattern_pair
+                
+                # หาไฟล์ .pth (ไม่รวมไฟล์ training)
+                pth_files = list(model_dir.glob(pth_pattern))
+                pth_files = [f for f in pth_files if not (f.name.startswith('D_') or f.name.startswith('G_'))]
+                
+                # หาไฟล์ .index
+                index_files = list(model_dir.glob(index_pattern))
+                
+                if pth_files and index_files:
+                    # ใช้ไฟล์แรกที่พบ
+                    pth_file = pth_files[0]
+                    index_file = index_files[0]
+                    
+                    model_files = {
+                        "model.pth": {
+                            "exists": True,
+                            "size": pth_file.stat().st_size,
+                            "modified": pth_file.stat().st_mtime,
+                            "actual_name": pth_file.name
+                        },
+                        "index.pth": {
+                            "exists": True,
+                            "size": index_file.stat().st_size,
+                            "actual_name": index_file.name
+                        }
                     }
-                else:
-                    model_files[file] = {"exists": False}
+                    is_complete = True
+                    break
+            
+            # ถ้าไม่พบไฟล์ที่ตรงกับรูปแบบใดๆ
+            if not is_complete:
+                model_files = {
+                    "model.pth": {"exists": False},
+                    "index.pth": {"exists": False}
+                }
             
             # ตรวจสอบไฟล์เสริม
+            optional_files = ["config.json", "model.yaml", "README.md"]
             for file in optional_files:
                 file_path = model_dir / file
                 if file_path.exists():
@@ -91,9 +128,6 @@ class RVCManager:
                         "exists": True,
                         "size": file_path.stat().st_size
                     }
-            
-            # ตรวจสอบว่าเป็นโมเดลที่สมบูรณ์หรือไม่
-            is_complete = all(model_files[file]["exists"] for file in required_files)
             
             if is_complete:
                 return {
@@ -203,10 +237,47 @@ class RVCManager:
             "instructions": {
                 "download": "ดาวน์โหลดไฟล์ .zip ของโมเดล RVC",
                 "extract": "แตกไฟล์ .zip ไปยังโฟลเดอร์ logs",
-                "structure": "โครงสร้างไฟล์ที่ต้องมี: model.pth, index.pth",
+                "structure": "โครงสร้างไฟล์ที่ต้องมี: *.pth และ *.index",
                 "upload": "อัปโหลดไฟล์ .zip ผ่านหน้าเว็บ หรือวางไฟล์ในโฟลเดอร์ logs"
             }
         }
+    
+    def print_model_details(self, model_name: str = None):
+        """แสดงรายละเอียดของโมเดล"""
+        models = self.get_models()
+        
+        if model_name:
+            # แสดงรายละเอียดโมเดลเฉพาะ
+            model_info = models["models"].get(model_name)
+            if model_info:
+                print(f"\n📋 Model: {model_name}")
+                print(f"   Path: {model_info['path']}")
+                print(f"   Status: {'✅ Complete' if model_info.get('complete', False) else '⚠️ Incomplete'}")
+                
+                if model_info.get('files'):
+                    print("   Files:")
+                    for file_name, file_info in model_info['files'].items():
+                        if file_info.get('exists'):
+                            size_mb = file_info.get('size', 0) / (1024 * 1024)
+                            actual_name = file_info.get('actual_name', file_name)
+                            print(f"     ✅ {file_name} -> {actual_name} ({size_mb:.1f} MB)")
+                        else:
+                            print(f"     ❌ {file_name}")
+            else:
+                print(f"❌ Model '{model_name}' not found")
+        else:
+            # แสดงรายการโมเดลทั้งหมด
+            print(f"\n📋 RVC Models ({len(models['models'])} total):")
+            for name, info in models["models"].items():
+                status = "✅" if info.get("complete", False) else "⚠️"
+                print(f"   {status} {name}: {'Complete' if info.get('complete', False) else 'Incomplete'}")
+    
+    def clear_cache(self):
+        """ล้าง cache และรีเฟรชใหม่"""
+        print("🧹 Clearing RVC models cache...")
+        self.models_cache = {"models": {}, "last_refresh": None}
+        self._save_cache()
+        return self.refresh_models()
 
 # Global RVC manager instance
 _rvc_manager = None
