@@ -2248,22 +2248,16 @@ async def get_rvc_status():
     """ดูสถานะระบบ RVC"""
     try:
         from ..tts.rvc_manager import get_rvc_manager
-        from ..tts.victor_bridge import get_victor_bridge
         
         rvc_manager = get_rvc_manager()
         models = rvc_manager.get_models()
         
-        # ตรวจสอบสถานะ TTS-VICTOR
-        try:
-            bridge = get_victor_bridge()
-            victor_status = bridge.get_system_status()
-            rvc_available = victor_status.get("rvc_available", False)
-        except Exception:
-            rvc_available = False
+        # ตรวจสอบสถานะ RVC โดยตรงจาก RVC Manager
+        rvc_available = len(models["models"]) > 0
         
         return {
             "rvc_available": rvc_available,
-            "models_count": models["total_count"],
+            "models_count": len(models["models"]),
             "models_dir": str(rvc_manager.models_dir),
             "models": models["models"],
             "last_refresh": models.get("last_refresh")
